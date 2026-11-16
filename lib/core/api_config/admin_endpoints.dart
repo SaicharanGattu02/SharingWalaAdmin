@@ -1,8 +1,6 @@
 class AdminEndpoints {
   // Base URLs
   static const String baseUrl = 'https://api.sharingwala.com/api/v1/admin';
-
-  // Auth
   static const String login = '$baseUrl/auth/login';
   static const String verifyOtp = '$baseUrl/auth/verify-otp';
   static const String resendOtp = '$baseUrl/auth/resend-otp';
