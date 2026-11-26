@@ -13,6 +13,7 @@ import '../../widgets/reel_video_player.dart';
 import '../../widgets/responsive_layout.dart';
 import '../../widgets/stat_card.dart';
 import '../../widgets/status_badge.dart';
+import 'widgets/globe_catalog_tab.dart';
 
 class StrangerScreen extends StatefulWidget {
   const StrangerScreen({super.key});
@@ -30,7 +31,7 @@ class _StrangerScreenState extends State<StrangerScreen> with SingleTickerProvid
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 5, vsync: this);
     _tabController.addListener(() {
       if (mounted) setState(() {});
     });
@@ -1161,6 +1162,7 @@ class _StrangerScreenState extends State<StrangerScreen> with SingleTickerProvid
                         Tab(icon: Icon(Icons.coffee_outlined, size: 18), text: 'Meetups'),
                         Tab(icon: Icon(Icons.map_outlined, size: 18), text: 'Travel Plans'),
                         Tab(icon: Icon(Icons.video_library_outlined, size: 18), text: 'Reels Feed'),
+                        Tab(icon: Icon(Icons.public_rounded, size: 18), text: 'Trip Globe'),
                       ],
                     ),
                   ),
@@ -1183,6 +1185,9 @@ class _StrangerScreenState extends State<StrangerScreen> with SingleTickerProvid
 
                         // Tab 4: Reels
                         _buildReelsTab(state.reels, isMobile),
+
+                        // Tab 5: Trip Globe Catalog & Pricing
+                        GlobeCatalogTab(searchQuery: _searchQuery),
                       ],
                     ),
                   ),

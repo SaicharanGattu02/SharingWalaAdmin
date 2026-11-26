@@ -83,5 +83,13 @@ class AdminEndpoints {
 
   // Platform & App Update Config
   static const String appConfig = 'https://api.sharingwala.com/api/v1/common/config';
+
+  // Trip Globe Catalog & Pricing Config
+  static const String globeBaseUrl = 'https://api.sharingwala.com/api/v1/stranger/globe/admin';
+  static const String globeAdminDestinations = '$globeBaseUrl/destinations';
+  static String globeAdminDestinationById(String id) => '$globeBaseUrl/destinations/$id';
+  static const String globeAdminPricingConfig = '$globeBaseUrl/pricing-config';
+  static const String globeAdminExport = '$globeBaseUrl/export';
+  static const String globeAdminImport = '$globeBaseUrl/import';
 }
 
