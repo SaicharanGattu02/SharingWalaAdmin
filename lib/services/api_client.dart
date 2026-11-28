@@ -1,5 +1,4 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 import '../core/api_config/admin_endpoints.dart';
 import 'admin_auth_service.dart';
 
@@ -92,16 +91,9 @@ class ApiClient {
       ),
     );
 
-    if (kDebugMode) {
-      dio.interceptors.add(
-        LogInterceptor(
-          requestBody: true,
-          responseBody: true,
-          requestHeader: false,
-          responseHeader: false,
-        ),
-      );
-    }
+    // No request/response body logging: it printed admin payloads (user
+    // data, tokens in auth responses) to the console. Errors are still shown
+    // to the admin through the UI.
 
     return dio;
   }

@@ -5,9 +5,12 @@ import '../../bloc/staff/staff_state.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/admin_models.dart';
+import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/responsive_layout.dart';
 import '../../widgets/status_badge.dart';
+import 'widgets/form_error_box.dart';
+import 'widgets/staff_form_dialog.dart';
 
 class StaffScreen extends StatefulWidget {
   const StaffScreen({super.key});
@@ -18,6 +21,7 @@ class StaffScreen extends StatefulWidget {
 
 class _StaffScreenState extends State<StaffScreen> with SingleTickerProviderStateMixin {
   late TabController _tabController;
+  final _busyStaffIds = ValueNotifier<Set<String>>(<String>{});
 
   @override
   void initState() {
@@ -29,6 +33,7 @@ class _StaffScreenState extends State<StaffScreen> with SingleTickerProviderStat
   @override
   void dispose() {
     _tabController.dispose();
+    _busyStaffIds.dispose();
     super.dispose();
   }
 
@@ -93,46 +98,164 @@ class _StaffScreenState extends State<StaffScreen> with SingleTickerProviderStat
     );
   }
 
-  Widget _buildStaffList(List<AdminStaffItem> staff, bool isMobile) {
-    if (staff.isEmpty) {
-      return const EmptyState(title: 'No staff users', message: 'No staff registered.');
-    }
+  Future<void> _addStaff() async {
+    final message = await StaffFormDialog.show(context);
+    if (message != null && mounted) showResultSnack(context, true, message);
+  }
 
-    return ListView.separated(
-      itemCount: staff.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
-      itemBuilder: (context, i) {
-        final s = staff[i];
-        return Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  backgroundColor: AppColors.primary,
-                  child: Text(s.name.isNotEmpty ? s.name[0] : 'S', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0F172A))),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(s.name, style: AppTextStyles.bodyBold),
-                      Text(s.email, style: AppTextStyles.caption),
-                    ],
-                  ),
-                ),
-                Wrap(
-                  spacing: 6,
-                  children: s.roles.map((r) => StatusBadge(status: r)).toList(),
-                ),
-                const SizedBox(width: 12),
-                StatusBadge(status: s.isActive ? 'ACTIVE' : 'INACTIVE'),
-              ],
+  Future<void> _editStaff(AdminStaffItem s) async {
+    final message = await StaffFormDialog.show(context, staff: s);
+    if (message != null && mounted) showResultSnack(context, true, message);
+  }
+
+  Future<void> _toggleActive(AdminStaffItem s, bool makeActive) async {
+    if (!makeActive) {
+      final confirm = await showDialog<Map<String, dynamic>>(
+        context: context,
+        builder: (_) => ConfirmationDialog(
+          title: 'Deactivate ${s.name}?',
+          message: 'They will no longer be able to sign in to the admin portal. You can reactivate them any time.',
+          confirmText: 'Deactivate',
+          confirmColor: AppColors.error,
+        ),
+      );
+      if (confirm == null || !mounted) return;
+    }
+    if (_busyStaffIds.value.contains(s.id)) return;
+    _busyStaffIds.value = {..._busyStaffIds.value, s.id};
+    final result = await context.read<StaffCubit>().updateStaff(s.id, {'isActive': makeActive});
+    if (!mounted) return;
+    _busyStaffIds.value = {..._busyStaffIds.value}..remove(s.id);
+    showResultSnack(
+      context,
+      result.ok,
+      result.ok ? '${s.name} is now ${makeActive ? 'active' : 'inactive'}' : result.message,
+    );
+  }
+
+  Widget _buildStaffList(List<AdminStaffItem> staff, bool isMobile) {
+    final header = Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              '${staff.length} staff ${staff.length == 1 ? 'member' : 'members'}',
+              style: AppTextStyles.subtitle,
             ),
           ),
-        );
-      },
+          ElevatedButton.icon(
+            onPressed: _addStaff,
+            icon: const Icon(Icons.person_add_alt_1, size: 18),
+            label: const Text('Add staff'),
+          ),
+        ],
+      ),
+    );
+
+    return RefreshIndicator(
+      color: AppColors.primary,
+      onRefresh: () => context.read<StaffCubit>().fetchStaffAndLogs(),
+      child: ValueListenableBuilder<Set<String>>(
+        valueListenable: _busyStaffIds,
+        builder: (context, busy, _) {
+          return ListView.separated(
+            physics: const AlwaysScrollableScrollPhysics(),
+            itemCount: staff.isEmpty ? 2 : staff.length + 1,
+            separatorBuilder: (_, i) => SizedBox(height: i == 0 ? 0 : 12),
+            itemBuilder: (context, i) {
+              if (i == 0) return header;
+              if (staff.isEmpty) {
+                return const EmptyState(
+                  title: 'No staff yet',
+                  message: 'Add your first team member with “Add staff”.',
+                  icon: Icons.manage_accounts_outlined,
+                );
+              }
+              final s = staff[i - 1];
+              final isBusy = busy.contains(s.id);
+              final identity = Row(
+                children: [
+                  CircleAvatar(
+                    backgroundColor: s.isActive ? AppColors.primary : AppColors.lightBorder,
+                    child: Text(
+                      s.name.isNotEmpty ? s.name[0].toUpperCase() : 'S',
+                      style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(s.name, style: AppTextStyles.bodyBold, overflow: TextOverflow.ellipsis),
+                        Text(s.email, style: AppTextStyles.caption, overflow: TextOverflow.ellipsis),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+              final roles = Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: s.roles.isEmpty
+                    ? [Text('No role', style: AppTextStyles.caption)]
+                    : s.roles.map((r) => StatusBadge(status: r)).toList(),
+              );
+              final actions = Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(s.isActive ? 'Active' : 'Inactive', style: AppTextStyles.caption),
+                  isBusy
+                      ? const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 14),
+                          child: SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
+                          ),
+                        )
+                      : Switch(
+                          value: s.isActive,
+                          activeThumbColor: AppColors.primary,
+                          onChanged: (v) => _toggleActive(s, v),
+                        ),
+                  IconButton(
+                    tooltip: 'Edit',
+                    icon: const Icon(Icons.edit_outlined, size: 20),
+                    onPressed: isBusy ? null : () => _editStaff(s),
+                  ),
+                ],
+              );
+              return Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: isMobile
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            identity,
+                            const SizedBox(height: 10),
+                            roles,
+                            const SizedBox(height: 4),
+                            Align(alignment: Alignment.centerRight, child: actions),
+                          ],
+                        )
+                      : Row(
+                          children: [
+                            Expanded(flex: 3, child: identity),
+                            const SizedBox(width: 12),
+                            Expanded(flex: 2, child: roles),
+                            const SizedBox(width: 12),
+                            actions,
+                          ],
+                        ),
+                ),
+              );
+            },
+          );
+        },
+      ),
     );
   }
 
@@ -142,9 +265,13 @@ class _StaffScreenState extends State<StaffScreen> with SingleTickerProviderStat
     }
 
     return Card(
-      child: ListView.separated(
+      child: RefreshIndicator(
+        color: AppColors.primary,
+        onRefresh: () => context.read<StaffCubit>().fetchStaffAndLogs(),
+        child: ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(),
         itemCount: logs.length,
-        separatorBuilder: (_, __) => const Divider(height: 1),
+        separatorBuilder: (_, _) => const Divider(height: 1),
         itemBuilder: (context, i) {
           final l = logs[i];
           return ListTile(
@@ -154,6 +281,7 @@ class _StaffScreenState extends State<StaffScreen> with SingleTickerProviderStat
             trailing: Text(l.createdAt.replaceFirst('T', ' ').split('.').first, style: AppTextStyles.caption),
           );
         },
+      ),
       ),
     );
   }

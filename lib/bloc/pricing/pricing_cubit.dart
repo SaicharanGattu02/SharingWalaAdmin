@@ -1,3 +1,4 @@
+import '../../models/admin_extra_models.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'pricing_repo.dart';
 import 'pricing_state.dart';
@@ -13,7 +14,7 @@ class PricingCubit extends Cubit<PricingState> {
       final list = await repo.getPricingRules();
       emit(PricingLoaded(rules: list));
     } catch (e) {
-      emit(PricingError(e.toString()));
+      emit(PricingError(ActionResult.fromError(e, 'Could not load data. Pull down or tap Retry.').message));
     }
   }
 
@@ -28,5 +29,16 @@ class PricingCubit extends Cubit<PricingState> {
       return false;
     }
   }
-}
 
+  Future<ActionResult> createPricingRule(Map<String, dynamic> data) async {
+    final result = await repo.createPricingRule(data);
+    if (result.ok) await fetchPricingRules();
+    return result;
+  }
+
+  Future<ActionResult> deletePricingRule(String id) async {
+    final result = await repo.deletePricingRule(id);
+    if (result.ok) await fetchPricingRules();
+    return result;
+  }
+}

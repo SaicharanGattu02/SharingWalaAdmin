@@ -36,6 +36,7 @@ class AdminSidebar extends StatelessWidget {
     AdminSidebarItem(title: 'Driver Verification', icon: Icons.verified_user_outlined, route: '/drivers'),
     AdminSidebarItem(title: 'Vehicles', icon: Icons.directions_car_outlined, route: '/vehicles'),
     AdminSidebarItem(title: 'Rides & Trips', icon: Icons.alt_route_outlined, route: '/rides'),
+    AdminSidebarItem(title: 'Bookings', icon: Icons.confirmation_number_outlined, route: '/bookings'),
     AdminSidebarItem(title: 'Stranger Section', icon: Icons.explore_outlined, route: '/stranger'),
     AdminSidebarItem(title: 'Trust & Safety', icon: Icons.security_outlined, route: '/reports'),
     AdminSidebarItem(title: 'Communities', icon: Icons.corporate_fare_outlined, route: '/communities'),

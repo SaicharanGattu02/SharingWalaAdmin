@@ -4,9 +4,13 @@ import '../../bloc/communities/communities_cubit.dart';
 import '../../bloc/communities/communities_state.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../models/admin_models.dart';
+import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/responsive_layout.dart';
 import '../../widgets/status_badge.dart';
+import '../staff/widgets/form_error_box.dart';
+import 'widgets/community_form_dialog.dart';
 
 class CommunitiesScreen extends StatefulWidget {
   const CommunitiesScreen({super.key});
@@ -16,103 +20,75 @@ class CommunitiesScreen extends StatefulWidget {
 }
 
 class _CommunitiesScreenState extends State<CommunitiesScreen> {
+  /// Communities currently being deleted (shows a spinner on that card).
+  final _deleting = ValueNotifier<Set<String>>(<String>{});
+
   @override
   void initState() {
     super.initState();
     context.read<CommunitiesCubit>().fetchCommunities();
   }
 
-  void _showCreateCommunityDialog() {
-    final nameCtrl = TextEditingController();
-    final descCtrl = TextEditingController();
-    final domainCtrl = TextEditingController();
-    String type = 'OFFICE';
-
-    showDialog(
-      context: context,
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            return Dialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              child: Container(
-                padding: const EdgeInsets.all(24),
-                constraints: const BoxConstraints(maxWidth: 450),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Create Verified Community', style: AppTextStyles.h3),
-                    const SizedBox(height: 16),
-                    TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Community Name')),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      value: type,
-                      decoration: const InputDecoration(labelText: 'Community Type'),
-                      items: const [
-                        DropdownMenuItem(value: 'OFFICE', child: Text('Corporate / Office Hub')),
-                        DropdownMenuItem(value: 'COLLEGE', child: Text('College / University Campus')),
-                        DropdownMenuItem(value: 'APARTMENT', child: Text('Gated Apartment / Township')),
-                        DropdownMenuItem(value: 'LOCAL_COMMUNITY', child: Text('Local Commute Group')),
-                      ],
-                      onChanged: (val) {
-                        if (val != null) setModalState(() => type = val);
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(controller: domainCtrl, decoration: const InputDecoration(labelText: 'Work Domain (e.g. @microsoft.com)')),
-                    const SizedBox(height: 12),
-                    TextField(controller: descCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Description')),
-                    const SizedBox(height: 24),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-                        const SizedBox(width: 12),
-                        ElevatedButton(
-                          onPressed: () async {
-                            final name = nameCtrl.text.trim();
-                            if (name.isEmpty) return;
-                            Navigator.pop(context);
-                            await context.read<CommunitiesCubit>().createCommunity({
-                              'name': name,
-                              'type': type,
-                              'description': descCtrl.text.trim(),
-                              'domainRestriction': domainCtrl.text.trim().isNotEmpty ? domainCtrl.text.trim() : null,
-                            });
-                          },
-                          child: const Text('Create Community'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
+  @override
+  void dispose() {
+    _deleting.dispose();
+    super.dispose();
   }
+
+  Future<void> _openForm({AdminCommunityItem? community}) async {
+    final message = await CommunityFormDialog.show(context, community: community);
+    if (message != null && mounted) showResultSnack(context, true, message);
+  }
+
+  Future<void> _delete(AdminCommunityItem c) async {
+    final confirm = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => ConfirmationDialog(
+        title: 'Delete “${c.name}”?',
+        message: c.membersCount > 0
+            ? 'Its ${c.membersCount} members will lose access to this community. This cannot be undone.'
+            : 'This cannot be undone.',
+        confirmText: 'Delete',
+        confirmColor: AppColors.error,
+      ),
+    );
+    if (confirm == null || !mounted) return;
+    _deleting.value = {..._deleting.value, c.id};
+    final result = await context.read<CommunitiesCubit>().deleteCommunity(c.id);
+    if (!mounted) return;
+    _deleting.value = {..._deleting.value}..remove(c.id);
+    showResultSnack(context, result.ok, result.message);
+  }
+
+  String _typeLabel(String type) => CommunityFormDialog.types[type] ?? type;
 
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveLayout.isMobile(context);
+    final width = MediaQuery.sizeOf(context).width;
+    final columns = isMobile ? 1 : (width < 1300 ? 2 : 3);
 
     return Scaffold(
       backgroundColor: AppColors.lightBg,
       body: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.all(isMobile ? 16 : 24),
         child: Column(
           children: [
             Row(
               children: [
-                Text('Verified Corporate & Campus Hubs', style: AppTextStyles.h3),
-                const Spacer(),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Communities', style: AppTextStyles.h3),
+                      Text('Verified office, campus and neighbourhood groups', style: AppTextStyles.caption),
+                    ],
+                  ),
+                ),
                 ElevatedButton.icon(
-                  onPressed: _showCreateCommunityDialog,
+                  onPressed: () => _openForm(),
                   icon: const Icon(Icons.add, size: 18),
-                  label: const Text('New Community'),
+                  label: Text(isMobile ? 'New' : 'New community'),
                 ),
               ],
             ),
@@ -126,7 +102,7 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
 
                   if (state is CommunitiesError) {
                     return EmptyState(
-                      title: 'Error loading communities',
+                      title: 'Could not load communities',
                       message: state.message,
                       onRetry: () => context.read<CommunitiesCubit>().fetchCommunities(),
                     );
@@ -134,84 +110,148 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
 
                   if (state is CommunitiesLoaded) {
                     final list = state.communities;
-                    if (list.isEmpty) {
-                      return const EmptyState(
-                        title: 'No communities yet',
-                        message: 'Create the first corporate or campus community.',
-                      );
-                    }
-
-                    return GridView.builder(
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: isMobile ? 1 : 3,
-                        crossAxisSpacing: 16,
-                        mainAxisSpacing: 16,
-                        childAspectRatio: isMobile ? 2.2 : 1.6,
-                      ),
-                      itemCount: list.length,
-                      itemBuilder: (context, i) {
-                        final c = list[i];
-                        return Card(
-                          child: Padding(
-                            padding: const EdgeInsets.all(20),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.all(8),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.primary.withValues(alpha: 0.15),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: const Icon(Icons.business, color: Color(0xFF0F172A), size: 20),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Text(
-                                        c.name,
-                                        style: AppTextStyles.bodyBold.copyWith(fontSize: 15),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    StatusBadge(status: c.isActive ? 'ACTIVE' : 'INACTIVE'),
-                                  ],
-                                ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  c.description ?? 'Daily commute carpool and bikepool network for verified commuters.',
-                                  style: AppTextStyles.caption,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                const Spacer(),
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text('Type: ${c.type}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                      decoration: BoxDecoration(
-                                        color: Colors.blue.shade50,
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text('${c.membersCount} Members', style: TextStyle(color: Colors.blue.shade800, fontSize: 11, fontWeight: FontWeight.bold)),
-                                    ),
-                                  ],
+                    return RefreshIndicator(
+                      color: AppColors.primary,
+                      onRefresh: () => context.read<CommunitiesCubit>().fetchCommunities(),
+                      child: list.isEmpty
+                          ? ListView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              children: const [
+                                EmptyState(
+                                  title: 'No communities yet',
+                                  message: 'Tap “New community” to create the first office, campus or neighbourhood group.',
+                                  icon: Icons.corporate_fare_outlined,
                                 ),
                               ],
+                            )
+                          : ValueListenableBuilder<Set<String>>(
+                              valueListenable: _deleting,
+                              builder: (context, deleting, _) => GridView.builder(
+                                physics: const AlwaysScrollableScrollPhysics(),
+                                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: columns,
+                                  crossAxisSpacing: 16,
+                                  mainAxisSpacing: 16,
+                                  mainAxisExtent: 220,
+                                ),
+                                itemCount: list.length,
+                                itemBuilder: (context, i) =>
+                                    _buildCard(list[i], deleting.contains(list[i].id)),
+                              ),
                             ),
-                          ),
-                        );
-                      },
                     );
                   }
 
                   return const SizedBox.shrink();
                 },
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCard(AdminCommunityItem c, bool isDeleting) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 12, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Icon(Icons.business, color: AppColors.textDark, size: 20),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    c.name,
+                    style: AppTextStyles.bodyBold.copyWith(fontSize: 15),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                StatusBadge(status: c.isActive ? 'ACTIVE' : 'INACTIVE'),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              (c.description ?? '').trim().isEmpty ? 'No description added.' : c.description!,
+              style: AppTextStyles.caption,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            if ((c.domainRestriction ?? '').isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  const Icon(Icons.alternate_email, size: 14, color: AppColors.textMuted),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      c.domainRestriction!,
+                      style: AppTextStyles.caption,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            const Spacer(),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _typeLabel(c.type),
+                    style: AppTextStyles.caption.copyWith(fontWeight: FontWeight.w600, color: AppColors.textDark),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppColors.lightDivider,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    '${c.membersCount} ${c.membersCount == 1 ? 'member' : 'members'}',
+                    style: AppTextStyles.caption.copyWith(fontWeight: FontWeight.bold, color: AppColors.textDark),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton.icon(
+                  onPressed: isDeleting ? null : () => _openForm(community: c),
+                  icon: const Icon(Icons.edit_outlined, size: 16),
+                  label: const Text('Edit'),
+                ),
+                isDeleting
+                    ? const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 16),
+                        child: SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.error),
+                        ),
+                      )
+                    : TextButton.icon(
+                        style: TextButton.styleFrom(foregroundColor: AppColors.error),
+                        onPressed: () => _delete(c),
+                        icon: const Icon(Icons.delete_outline, size: 16),
+                        label: const Text('Delete'),
+                      ),
+              ],
             ),
           ],
         ),

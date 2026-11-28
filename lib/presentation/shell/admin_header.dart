@@ -6,6 +6,7 @@ import '../../bloc/auth/admin_auth_state.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../widgets/responsive_layout.dart';
+import 'widgets/change_password_dialog.dart';
 
 class AdminHeader extends StatelessWidget implements PreferredSizeWidget {
   final String title;
@@ -100,32 +101,58 @@ class AdminHeader extends StatelessWidget implements PreferredSizeWidget {
                     const SizedBox(width: 10),
                     Text(name, style: AppTextStyles.bodyBold.copyWith(fontSize: 13)),
                   ],
-                  const SizedBox(width: 14),
-                  Tooltip(
-                    message: 'Sign Out',
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: () => _confirmAndLogout(context),
-                        borderRadius: BorderRadius.circular(10),
-                        hoverColor: AppColors.error.withValues(alpha: 0.12),
-                        child: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: AppColors.error.withValues(alpha: 0.08),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: AppColors.error.withValues(alpha: 0.25),
-                              width: 1,
-                            ),
-                          ),
-                          child: const Icon(
-                            Icons.logout_rounded,
-                            size: 19,
-                            color: AppColors.error,
-                          ),
+                  const SizedBox(width: 10),
+                  // Account menu: change password / log out
+                  PopupMenuButton<String>(
+                    tooltip: 'Account',
+                    offset: const Offset(0, 48),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    onSelected: (value) {
+                      if (value == 'password') {
+                        ChangePasswordDialog.show(context);
+                      } else if (value == 'logout') {
+                        _confirmAndLogout(context);
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      PopupMenuItem<String>(
+                        enabled: false,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(name, style: AppTextStyles.bodyBold),
+                            Text(role, style: AppTextStyles.caption),
+                          ],
                         ),
                       ),
+                      const PopupMenuDivider(),
+                      const PopupMenuItem<String>(
+                        value: 'password',
+                        child: ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(Icons.key_rounded, color: AppColors.primaryDark),
+                          title: Text('Change password'),
+                        ),
+                      ),
+                      const PopupMenuItem<String>(
+                        value: 'logout',
+                        child: ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(Icons.logout_rounded, color: AppColors.error),
+                          title: Text('Log out', style: TextStyle(color: AppColors.error)),
+                        ),
+                      ),
+                    ],
+                    child: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppColors.lightBg,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.lightBorder),
+                      ),
+                      child: const Icon(Icons.expand_more_rounded, size: 20, color: AppColors.textDark),
                     ),
                   ),
                 ],

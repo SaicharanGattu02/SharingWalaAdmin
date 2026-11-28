@@ -1,3 +1,4 @@
+import '../../models/admin_extra_models.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'banners_repo.dart';
 import 'banners_state.dart';
@@ -13,7 +14,7 @@ class BannersCubit extends Cubit<BannersState> {
       final list = await repo.getBanners();
       emit(BannersLoaded(banners: list));
     } catch (e) {
-      emit(BannersError(e.toString()));
+      emit(BannersError(ActionResult.fromError(e, 'Could not load data. Pull down or tap Retry.').message));
     }
   }
 

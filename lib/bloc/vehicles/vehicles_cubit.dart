@@ -1,3 +1,4 @@
+import '../../models/admin_extra_models.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'vehicles_repo.dart';
 import 'vehicles_state.dart';
@@ -13,7 +14,7 @@ class VehiclesCubit extends Cubit<VehiclesState> {
       final list = await repo.getVehicles(status: status, vehicleType: vehicleType);
       emit(VehiclesLoaded(vehicles: list));
     } catch (e) {
-      emit(VehiclesError(e.toString()));
+      emit(VehiclesError(ActionResult.fromError(e, 'Could not load data. Pull down or tap Retry.').message));
     }
   }
 

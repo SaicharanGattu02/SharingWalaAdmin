@@ -1,3 +1,4 @@
+import '../../models/admin_extra_models.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'stranger_repo.dart';
 import 'stranger_state.dart';
@@ -24,7 +25,7 @@ class StrangerCubit extends Cubit<StrangerState> {
         reels: reels,
       ));
     } catch (e) {
-      emit(StrangerError(e.toString()));
+      emit(StrangerError(ActionResult.fromError(e, 'Could not load data. Pull down or tap Retry.').message));
     }
   }
 

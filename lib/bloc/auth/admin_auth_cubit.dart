@@ -1,3 +1,4 @@
+import '../../models/admin_extra_models.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../services/api_client.dart';
 import 'admin_auth_repo.dart';
@@ -51,6 +52,9 @@ class AdminAuthCubit extends Cubit<AdminAuthState> {
       emit(AdminAuthError(ApiClient.formatError(e)));
     }
   }
+
+  Future<ActionResult> changePassword(String currentPassword, String newPassword) =>
+      repo.changePassword(currentPassword, newPassword);
 
   Future<bool> resendOtp({required String tempToken}) async {
     try {

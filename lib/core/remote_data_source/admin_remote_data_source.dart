@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import '../../models/admin_models.dart';
+import '../../models/admin_extra_models.dart';
 import '../../services/api_client.dart';
 import '../api_config/admin_endpoints.dart';
 
@@ -46,6 +47,39 @@ abstract class AdminRemoteDataSource {
   Future<bool> updateSosStatus(String incidentId, String status, String adminNotes);
   Future<AppUpdateConfigModel?> getAppUpdateConfig();
   Future<bool> updateAppUpdateConfig(Map<String, dynamic> config);
+
+  // --- Features below return ActionResult so the screen can show the
+  // server's own message when something is rejected. ---
+
+  // Account
+  Future<ActionResult> changePassword(String currentPassword, String newPassword);
+  Future<void> logoutOnServer();
+
+  // Dashboard
+  Future<DashboardCharts> getDashboardCharts();
+  Future<DashboardActivity> getDashboardActivity();
+
+  // Users
+  Future<AdminUserDetails> getUserDetails(String userId);
+  Future<ActionResult> updateUserDetails(String userId, Map<String, dynamic> data);
+  Future<ActionResult> deleteUser(String userId);
+
+  // Bookings
+  Future<AdminBookingsPage> getBookings({String? status, String? search, int page = 1});
+  Future<ActionResult> updateBookingStatus(String bookingId, String status, {String? adminNotes});
+
+  // Staff & roles
+  Future<List<AdminRoleItem>> getRoles();
+  Future<ActionResult> createStaff(Map<String, dynamic> data);
+  Future<ActionResult> updateStaff(String staffId, Map<String, dynamic> data);
+
+  // Communities
+  Future<ActionResult> updateCommunity(String id, Map<String, dynamic> data);
+  Future<ActionResult> deleteCommunity(String id);
+
+  // Pricing
+  Future<ActionResult> createPricingRule(Map<String, dynamic> data);
+  Future<ActionResult> deletePricingRule(String id);
 }
 
 class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
@@ -371,5 +405,131 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
     );
     return response.statusCode == 200;
   }
+
+  // ===========================================================================
+  // ActionResult-based features
+  // ===========================================================================
+
+  /// Runs a write request and turns success / failure into an ActionResult
+  /// carrying the server's message.
+  Future<ActionResult> _act(Future<Response<dynamic>> Function() request, String successFallback) async {
+    try {
+      final res = await request();
+      return ActionResult(true, ActionResult.messageFrom(res.data, successFallback));
+    } catch (e) {
+      return ActionResult.fromError(e);
+    }
+  }
+
+  @override
+  Future<ActionResult> changePassword(String currentPassword, String newPassword) => _act(
+        () => dio.put(AdminEndpoints.changePassword, data: {
+          'currentPassword': currentPassword,
+          'newPassword': newPassword,
+        }),
+        'Password updated',
+      );
+
+  @override
+  Future<void> logoutOnServer() async {
+    try {
+      await dio.post(AdminEndpoints.logout);
+    } catch (_) {
+      // Logging out locally must never be blocked by the network.
+    }
+  }
+
+  @override
+  Future<DashboardCharts> getDashboardCharts() async {
+    final res = await dio.get(AdminEndpoints.dashboardCharts);
+    return DashboardCharts.fromJson(Map<String, dynamic>.from(res.data['data'] as Map));
+  }
+
+  @override
+  Future<DashboardActivity> getDashboardActivity() async {
+    final res = await dio.get(AdminEndpoints.dashboardActivity);
+    return DashboardActivity.fromJson(Map<String, dynamic>.from(res.data['data'] as Map));
+  }
+
+  @override
+  Future<AdminUserDetails> getUserDetails(String userId) async {
+    final res = await dio.get(AdminEndpoints.userDetails(userId));
+    return AdminUserDetails(Map<String, dynamic>.from(res.data['data'] as Map));
+  }
+
+  @override
+  Future<ActionResult> updateUserDetails(String userId, Map<String, dynamic> data) =>
+      _act(() => dio.put(AdminEndpoints.userDetails(userId), data: data), 'User updated');
+
+  @override
+  Future<ActionResult> deleteUser(String userId) =>
+      _act(() => dio.delete(AdminEndpoints.userDetails(userId)), 'User deleted');
+
+  @override
+  Future<AdminBookingsPage> getBookings({String? status, String? search, int page = 1}) async {
+    final res = await dio.get(AdminEndpoints.bookings, queryParameters: {
+      'page': page,
+      'limit': 50,
+      if (status != null && status.isNotEmpty) 'status': status,
+      if (search != null && search.isNotEmpty) 'search': search,
+    });
+    final data = Map<String, dynamic>.from(res.data['data'] as Map);
+    final pagination = data['pagination'] is Map ? Map<String, dynamic>.from(data['pagination']) : {};
+    final list = (data['bookings'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => AdminBookingItem.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+    int toInt(dynamic v, int d) => v is num ? v.toInt() : int.tryParse('$v') ?? d;
+    return AdminBookingsPage(
+      bookings: list,
+      total: toInt(pagination['total'], list.length),
+      page: toInt(pagination['page'], page),
+      totalPages: toInt(pagination['totalPages'], 1),
+    );
+  }
+
+  @override
+  Future<ActionResult> updateBookingStatus(String bookingId, String status, {String? adminNotes}) => _act(
+        () => dio.patch(AdminEndpoints.updateBookingStatus(bookingId), data: {
+          'status': status,
+          if (adminNotes != null && adminNotes.trim().isNotEmpty) 'adminNotes': adminNotes.trim(),
+        }),
+        'Booking updated',
+      );
+
+  @override
+  Future<List<AdminRoleItem>> getRoles() async {
+    final res = await dio.get(AdminEndpoints.roles);
+    final data = res.data['data'];
+    final roles = data is Map ? data['roles'] : data;
+    return (roles as List? ?? [])
+        .whereType<Map>()
+        .map((e) => AdminRoleItem.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
+  @override
+  Future<ActionResult> createStaff(Map<String, dynamic> data) =>
+      _act(() => dio.post(AdminEndpoints.staff, data: data), 'Staff member added');
+
+  @override
+  Future<ActionResult> updateStaff(String staffId, Map<String, dynamic> data) =>
+      _act(() => dio.put(AdminEndpoints.staffDetails(staffId), data: data), 'Staff member updated');
+
+  @override
+  Future<ActionResult> updateCommunity(String id, Map<String, dynamic> data) =>
+      _act(() => dio.put(AdminEndpoints.communityDetails(id), data: data), 'Community updated');
+
+  @override
+  Future<ActionResult> deleteCommunity(String id) =>
+      _act(() => dio.delete(AdminEndpoints.communityDetails(id)), 'Community deleted');
+
+  @override
+  Future<ActionResult> createPricingRule(Map<String, dynamic> data) =>
+      _act(() => dio.post(AdminEndpoints.pricingRules, data: data), 'Pricing rule added');
+
+  @override
+  Future<ActionResult> deletePricingRule(String id) =>
+      _act(() => dio.delete(AdminEndpoints.pricingRuleDetails(id)), 'Pricing rule deleted');
 }
 

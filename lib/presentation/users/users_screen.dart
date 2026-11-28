@@ -10,6 +10,7 @@ import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/responsive_layout.dart';
 import '../../widgets/status_badge.dart';
+import 'widgets/user_details_view.dart';
 
 class UsersScreen extends StatefulWidget {
   const UsersScreen({super.key});
@@ -83,177 +84,12 @@ class _UsersScreenState extends State<UsersScreen> {
   }
 
   void _showUserDetailsDialog(AdminUserItem user) {
-    showDialog(
-      context: context,
-      builder: (dialogCtx) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 540),
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 22,
-                        backgroundColor: AppColors.primary.withValues(alpha: 0.2),
-                        child: Text(
-                          user.displayName.isNotEmpty ? user.displayName[0].toUpperCase() : 'U',
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Color(0xFF0F172A)),
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(user.displayName, style: AppTextStyles.h3),
-                          Text('@${user.username}', style: AppTextStyles.caption),
-                        ],
-                      ),
-                    ],
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.of(dialogCtx).pop(),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-
-              // Overview Box
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildInfoItem('Phone Number', user.phone, Icons.phone_rounded),
-                        ),
-                        Expanded(
-                          child: _buildInfoItem('Email Address', user.email ?? 'Not provided', Icons.email_rounded),
-                        ),
-                      ],
-                    ),
-                    const Divider(height: 20),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildInfoItem('Gender', user.gender.replaceAll('_', ' '), Icons.person_rounded),
-                        ),
-                        Expanded(
-                          child: _buildInfoItem(
-                            'Member Since',
-                            user.createdAt?.split('T').first ?? 'Verified',
-                            Icons.calendar_today_rounded,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const Divider(height: 20),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            const Text('Platform Persona: ', style: TextStyle(fontSize: 12, color: Colors.blueGrey, fontWeight: FontWeight.bold)),
-                            StatusBadge(status: user.isDriver ? 'DRIVER' : 'COMMUTER'),
-                          ],
-                        ),
-                        Row(
-                          children: [
-                            const Text('Status: ', style: TextStyle(fontSize: 12, color: Colors.blueGrey, fontWeight: FontWeight.bold)),
-                            StatusBadge(status: user.status),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // Action Toolbar
-              Row(
-                children: [
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.phone_in_talk_rounded, size: 16),
-                    label: const Text('Call User'),
-                    onPressed: () => _launchUrl('tel:${user.phone}'),
-                  ),
-                  const Spacer(),
-                  if (user.status != 'ACTIVE')
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.success,
-                        foregroundColor: Colors.white,
-                      ),
-                      icon: const Icon(Icons.check, size: 16),
-                      label: const Text('Reactivate'),
-                      onPressed: () {
-                        Navigator.of(dialogCtx).pop();
-                        _handleStatusChange(user, 'ACTIVE');
-                      },
-                    ),
-                  if (user.status == 'ACTIVE') ...[
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(foregroundColor: AppColors.warning),
-                      icon: const Icon(Icons.pause_circle_outline, size: 16),
-                      label: const Text('Suspend'),
-                      onPressed: () {
-                        Navigator.of(dialogCtx).pop();
-                        _handleStatusChange(user, 'SUSPENDED');
-                      },
-                    ),
-                    const SizedBox(width: 8),
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.errorBg,
-                        foregroundColor: AppColors.error,
-                      ),
-                      icon: const Icon(Icons.block, size: 16),
-                      label: const Text('Block Account'),
-                      onPressed: () {
-                        Navigator.of(dialogCtx).pop();
-                        _handleStatusChange(user, 'BLOCKED');
-                      },
-                    ),
-                  ],
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildInfoItem(String label, String value, IconData icon) {
-    return Row(
-      children: [
-        Icon(icon, size: 16, color: Colors.blueGrey),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
-              Text(value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13), maxLines: 1),
-            ],
-          ),
-        ),
-      ],
+    showUserDetails(
+      context,
+      user: user,
+      cubit: context.read<UsersCubit>(),
+      onStatusChange: (status) => _handleStatusChange(user, status),
+      onLaunch: _launchUrl,
     );
   }
 
@@ -360,29 +196,41 @@ class _UsersScreenState extends State<UsersScreen> {
                   if (state is UsersLoaded) {
                     final users = state.users;
                     if (users.isEmpty) {
-                      return const EmptyState(
+                      return EmptyState(
                         title: 'No users found',
                         message: 'Try adjusting your search criteria or role filters.',
+                        onRetry: () => context.read<UsersCubit>().refresh(),
                       );
                     }
 
                     if (isMobile) {
-                      return ListView.separated(
+                      return RefreshIndicator(
+                        color: AppColors.primary,
+                        onRefresh: () => context.read<UsersCubit>().refresh(),
+                        child: ListView.separated(
+                        physics: const AlwaysScrollableScrollPhysics(),
                         itemCount: users.length,
                         separatorBuilder: (_, _) => const SizedBox(height: 12),
                         itemBuilder: (context, index) => _buildMobileUserCard(users[index]),
+                        ),
                       );
                     }
 
-                    return Card(
+                    return RefreshIndicator(
+                      color: AppColors.primary,
+                      onRefresh: () => context.read<UsersCubit>().refresh(),
+                      child: Card(
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(12),
                         child: SingleChildScrollView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          child: SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           child: ConstrainedBox(
                             constraints: BoxConstraints(minWidth: MediaQuery.of(context).size.width - 320),
                             child: DataTable(
-                              headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
+                              showCheckboxColumn: false,
+                              headingRowColor: WidgetStateProperty.all(AppColors.lightBg),
                               columns: const [
                                 DataColumn(label: Text('User')),
                                 DataColumn(label: Text('Phone')),
@@ -392,7 +240,9 @@ class _UsersScreenState extends State<UsersScreen> {
                                 DataColumn(label: Text('Actions')),
                               ],
                               rows: users.map((u) {
-                                return DataRow(cells: [
+                                return DataRow(
+                                  onSelectChanged: (_) => _showUserDetailsDialog(u),
+                                  cells: [
                                   DataCell(
                                     Row(
                                       children: [
@@ -458,6 +308,8 @@ class _UsersScreenState extends State<UsersScreen> {
                             ),
                           ),
                         ),
+                        ),
+                      ),
                       ),
                     );
                   }
@@ -474,6 +326,9 @@ class _UsersScreenState extends State<UsersScreen> {
 
   Widget _buildMobileUserCard(AdminUserItem user) {
     return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+      onTap: () => _showUserDetailsDialog(user),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -515,6 +370,7 @@ class _UsersScreenState extends State<UsersScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

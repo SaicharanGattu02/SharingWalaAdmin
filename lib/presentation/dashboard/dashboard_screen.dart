@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../bloc/dashboard/dashboard_cubit.dart';
+import '../../bloc/dashboard/dashboard_insights_cubit.dart';
 import '../../bloc/dashboard/dashboard_state.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/responsive_layout.dart';
 import '../../widgets/stat_card.dart';
+import 'widgets/dashboard_insights_section.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -20,8 +22,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
-    context.read<DashboardCubit>().fetchDashboardStats();
+    _refresh();
   }
+
+  /// Reloads the KPI cards and the charts / activity together.
+  Future<void> _refresh() => Future.wait([
+        context.read<DashboardCubit>().fetchDashboardStats(),
+        context.read<DashboardInsightsCubit>().load(),
+      ]);
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +43,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           return EmptyState(
             title: 'Failed to load dashboard',
             message: state.message,
-            onRetry: () => context.read<DashboardCubit>().fetchDashboardStats(),
+            onRetry: _refresh,
           );
         }
 
@@ -52,7 +60,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           }
 
           return RefreshIndicator(
-            onRefresh: () => context.read<DashboardCubit>().fetchDashboardStats(),
+            onRefresh: _refresh,
             child: SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(24),
@@ -64,11 +72,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
+                      color: AppColors.darkBg,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: const Color(0xFF334155)),
                     ),
@@ -277,6 +281,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ],
                     ],
                   ),
+                  const SizedBox(height: 32),
+
+                  // Charts + recent activity
+                  const DashboardInsightsSection(),
                   const SizedBox(height: 32),
 
                   // Quick Action Hub

@@ -900,7 +900,7 @@ class _AppUpdateConfigViewState extends State<_AppUpdateConfigView> {
     _minVersionCtrl = TextEditingController(text: cfg?.minSupportedVersion ?? '1.0.0');
     _titleCtrl = TextEditingController(text: cfg?.title ?? 'Update Available');
     _messageCtrl = TextEditingController(text: cfg?.message ?? 'A newer, safer version of SharingWala is available with real-time SOS protection.');
-    _storeUrlCtrl = TextEditingController(text: cfg?.storeUrl ?? 'https://play.google.com/store/apps/details?id=com.sharingwala.app');
+    _storeUrlCtrl = TextEditingController(text: cfg?.storeUrl ?? 'https://play.google.com/store/apps/details?id=com.sharingwala');
     _notesCtrl = TextEditingController(text: (cfg?.releaseNotes ?? ['New 24/7 Live Emergency SOS Beacon', 'Mandatory Driver Selfie & License verification']).join('\n'));
     _forceUpdate = cfg?.forceUpdate ?? false;
   }

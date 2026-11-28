@@ -4,9 +4,12 @@ import 'bloc/auth/admin_auth_cubit.dart';
 import 'bloc/auth/admin_auth_repo.dart';
 import 'bloc/banners/banners_cubit.dart';
 import 'bloc/banners/banners_repo.dart';
+import 'bloc/bookings/bookings_cubit.dart';
+import 'bloc/bookings/bookings_repo.dart';
 import 'bloc/communities/communities_cubit.dart';
 import 'bloc/communities/communities_repo.dart';
 import 'bloc/dashboard/dashboard_cubit.dart';
+import 'bloc/dashboard/dashboard_insights_cubit.dart';
 import 'bloc/dashboard/dashboard_repo.dart';
 import 'bloc/drivers/drivers_cubit.dart';
 import 'bloc/drivers/drivers_repo.dart';
@@ -43,6 +46,7 @@ class StateInjector extends StatelessWidget {
         RepositoryProvider(create: (_) => DriversRepo(remoteDataSource: remoteDataSource)),
         RepositoryProvider(create: (_) => VehiclesRepo(remoteDataSource: remoteDataSource)),
         RepositoryProvider(create: (_) => RidesRepo(remoteDataSource: remoteDataSource)),
+        RepositoryProvider(create: (_) => BookingsRepo(remoteDataSource: remoteDataSource)),
         RepositoryProvider(create: (_) => ReportsRepo(remoteDataSource: remoteDataSource)),
         RepositoryProvider(create: (_) => CommunitiesRepo(remoteDataSource: remoteDataSource)),
         RepositoryProvider(create: (_) => PricingRepo(remoteDataSource: remoteDataSource)),
@@ -54,10 +58,12 @@ class StateInjector extends StatelessWidget {
         providers: [
           BlocProvider(create: (ctx) => AdminAuthCubit(repo: ctx.read<AdminAuthRepo>())..checkAuthStatus()),
           BlocProvider(create: (ctx) => DashboardCubit(repo: ctx.read<DashboardRepo>())),
+          BlocProvider(create: (ctx) => DashboardInsightsCubit(repo: ctx.read<DashboardRepo>())),
           BlocProvider(create: (ctx) => UsersCubit(repo: ctx.read<UsersRepo>())),
           BlocProvider(create: (ctx) => DriversCubit(repo: ctx.read<DriversRepo>())),
           BlocProvider(create: (ctx) => VehiclesCubit(repo: ctx.read<VehiclesRepo>())),
           BlocProvider(create: (ctx) => RidesCubit(repo: ctx.read<RidesRepo>())),
+          BlocProvider(create: (ctx) => BookingsCubit(repo: ctx.read<BookingsRepo>())),
           BlocProvider(create: (ctx) => ReportsCubit(repo: ctx.read<ReportsRepo>())),
           BlocProvider(create: (ctx) => CommunitiesCubit(repo: ctx.read<CommunitiesRepo>())),
           BlocProvider(create: (ctx) => PricingCubit(repo: ctx.read<PricingRepo>())),

@@ -1,3 +1,4 @@
+import '../../models/admin_extra_models.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'drivers_repo.dart';
 import 'drivers_state.dart';
@@ -13,7 +14,7 @@ class DriversCubit extends Cubit<DriversState> {
       final drivers = await repo.getDrivers(status: status, search: search);
       emit(DriversLoaded(drivers: drivers));
     } catch (e) {
-      emit(DriversError(e.toString()));
+      emit(DriversError(ActionResult.fromError(e, 'Could not load data. Pull down or tap Retry.').message));
     }
   }
 

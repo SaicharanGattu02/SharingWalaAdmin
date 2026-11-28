@@ -1,3 +1,4 @@
+import '../../models/admin_extra_models.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'reports_repo.dart';
 import 'reports_state.dart';
@@ -24,7 +25,7 @@ class ReportsCubit extends Cubit<ReportsState> {
       if (current is ReportsLoaded) {
         emit(current);
       } else {
-        emit(ReportsError(e.toString()));
+        emit(ReportsError(ActionResult.fromError(e, 'Could not load data. Pull down or tap Retry.').message));
       }
     }
   }

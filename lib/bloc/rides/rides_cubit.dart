@@ -1,3 +1,4 @@
+import '../../models/admin_extra_models.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'rides_repo.dart';
 import 'rides_state.dart';
@@ -13,7 +14,7 @@ class RidesCubit extends Cubit<RidesState> {
       final list = await repo.getRides(status: status, search: search);
       emit(RidesLoaded(rides: list));
     } catch (e) {
-      emit(RidesError(e.toString()));
+      emit(RidesError(ActionResult.fromError(e, 'Could not load data. Pull down or tap Retry.').message));
     }
   }
 

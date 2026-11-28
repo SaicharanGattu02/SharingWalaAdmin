@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import '../presentation/auth/admin_login_screen.dart';
 import '../presentation/banners/banners_screen.dart';
+import '../presentation/bookings/bookings_screen.dart';
 import '../presentation/communities/communities_screen.dart';
 import '../presentation/dashboard/dashboard_screen.dart';
 import '../presentation/drivers/drivers_screen.dart';
@@ -53,6 +54,8 @@ class AdminRouter {
             title = 'Vehicles Compliance';
           } else if (loc.startsWith('/rides')) {
             title = 'Rides & Trips';
+          } else if (loc.startsWith('/bookings')) {
+            title = 'Bookings';
           } else if (loc.startsWith('/stranger')) {
             title = 'Stranger Section (Trips, Meetups, Plans & Reels)';
           } else if (loc.startsWith('/reports')) {
@@ -97,6 +100,10 @@ class AdminRouter {
           GoRoute(
             path: '/rides',
             builder: (context, state) => const RidesScreen(),
+          ),
+          GoRoute(
+            path: '/bookings',
+            builder: (context, state) => const BookingsScreen(),
           ),
           GoRoute(
             path: '/stranger',

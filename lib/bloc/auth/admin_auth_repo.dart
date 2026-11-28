@@ -1,5 +1,6 @@
 import '../../core/remote_data_source/admin_remote_data_source.dart';
 import '../../models/admin_models.dart';
+import '../../models/admin_extra_models.dart';
 import '../../services/admin_auth_service.dart';
 
 class AdminAuthRepo {
@@ -34,8 +35,14 @@ class AdminAuthRepo {
   }
 
   Future<void> logout() async {
+    // Tell the server first (records the logout in the audit log); local
+    // logout always happens even if the network is down.
+    await remoteDataSource.logoutOnServer();
     await AdminAuthService.clearAuth();
   }
+
+  Future<ActionResult> changePassword(String currentPassword, String newPassword) =>
+      remoteDataSource.changePassword(currentPassword, newPassword);
 
   Future<AdminProfile?> checkCurrentSession() async {
     final isAuth = await AdminAuthService.isAuthenticated();
