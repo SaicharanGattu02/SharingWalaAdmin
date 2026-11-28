@@ -15,7 +15,7 @@ class SharingwalaAdminApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return StateInjector(
       child: MaterialApp.router(
-        title: 'SharingWala Admin Portal',
+        title: 'SharingWala',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
         routerConfig: AdminRouter.router,
