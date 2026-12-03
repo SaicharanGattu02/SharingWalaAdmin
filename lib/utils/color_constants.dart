@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-// Classic Extraordinary Color System for Share2Go
+// Classic Extraordinary Color System for SharingWala
 const Color primaryColor = Color(0xFFFFC107); // Warm Luxury Amber Gold
 const Color primaryDark = Color(0xFFD97706); // Rich Dark Gold
 const Color carpoolColor = Color(0xFF059669); // Deep Emerald Green

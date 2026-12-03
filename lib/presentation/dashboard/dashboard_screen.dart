@@ -67,7 +67,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Welcome Banner with Share2Go Yellow Accent
+                  // Welcome Banner with SharingWala Yellow Accent
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(24),

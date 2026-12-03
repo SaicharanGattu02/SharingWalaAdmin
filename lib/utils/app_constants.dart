@@ -38,7 +38,7 @@ class AppConstants {
   static const String refreshTokenEndpoint = 'user/v1/login_refresh/';
 
   // App Configuration
-  static const String appName = 'Share2Go';
+  static const String appName = 'SharingWala';
   static const String appFontFamily = 'Figtree';
   static const int statusBarColor = 0xFFF4F7FF;
 

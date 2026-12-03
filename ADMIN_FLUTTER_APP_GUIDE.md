@@ -1,8 +1,8 @@
-# 🖥️ SHARE2GO Admin Portal — Flutter Web & Mobile Client (`sharingwalaadmin`)
+# 🖥️ SharingWala Admin Portal — Flutter Web & Mobile Client (`sharingwalaadmin`)
 
 ## 📌 Architecture Overview
 
-The `sharingwalaadmin` Flutter application is an enterprise-grade, **Web & Mobile responsive** dashboard designed following the clean architectural patterns of the user app (`share2go`):
+The `sharingwalaadmin` Flutter application is an enterprise-grade, **Web & Mobile responsive** dashboard designed following the clean architectural patterns of the user app (`sharingwala`):
 
 ```
 sharingwalaadmin/lib/
@@ -10,7 +10,7 @@ sharingwalaadmin/lib/
 │   ├── api_config/
 │   │   └── admin_endpoints.dart         # Admin API routes (http://localhost:5000/api/v1/admin)
 │   ├── theme/
-│   │   ├── app_colors.dart              # Share2Go Yellow (#F9CF09), Slate (#0F172A), Accents
+│   │   ├── app_colors.dart              # SharingWala Yellow (#F9CF09), Slate (#0F172A), Accents
 │   │   ├── app_text_styles.dart         # GoogleFonts Inter typography
 │   │   └── app_theme.dart               # Material 3 Responsive Theme
 │   └── remote_data_source/
@@ -63,7 +63,7 @@ sharingwalaadmin/lib/
 
 ## 🎨 Theme & Brand Palette
 
-- **Primary Accent**: `#F9CF09` (Share2Go Signature Gold/Yellow)
+- **Primary Accent**: `#F9CF09` (SharingWala Signature Gold/Yellow)
 - **Secondary Accent**: `#FFD600` / `#F9D426`
 - **Dashboard Surface**: `#F8FAFC` (Light Slate Canvas)
 - **Navigation Sidebar**: `#0B132B` (Executive Deep Navy)

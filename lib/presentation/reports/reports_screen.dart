@@ -732,9 +732,9 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
               const SizedBox(width: 10),
               OutlinedButton.icon(
                 icon: const Icon(Icons.map_rounded, size: 16, color: Colors.red),
-                label: const Text('View GPS Location'),
+                label: Text(incident.hasLocation ? 'View GPS Location' : 'No GPS location'),
                 style: OutlinedButton.styleFrom(foregroundColor: Colors.red.shade800),
-                onPressed: () => _launchExternalUrl(
+                onPressed: !incident.hasLocation ? null : () => _launchExternalUrl(
                   'https://www.google.com/maps/search/?api=1&query=${incident.latitude},${incident.longitude}',
                 ),
               ),

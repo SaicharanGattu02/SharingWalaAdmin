@@ -10,7 +10,7 @@ class AppColors {
   static const Color primarySoft = Color(0xFFEEF2FF);   // Indigo 50 (selected backgrounds)
   static const Color accent = Color(0xFF6366F1);        // Indigo 500
 
-  // Share2Go brand yellow: logo / brand mark only, never for UI chrome.
+  // SharingWala brand yellow: logo / brand mark only, never for UI chrome.
   static const Color brand = Color(0xFFF9CF09);
   static const Color secondyellow = brand;
 

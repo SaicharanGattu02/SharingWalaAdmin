@@ -891,8 +891,11 @@ class AdminSosIncidentItem {
   final String? driverPhone;
   final String? vehiclePlate;
   final String? vehicleModel;
-  final double latitude;
-  final double longitude;
+  /// Null when the phone could not get a GPS fix. Never filled with a guess.
+  final double? latitude;
+  final double? longitude;
+
+  bool get hasLocation => latitude != null && longitude != null;
   final String address;
   final String emergencyType;
   final String? notes;
@@ -914,8 +917,8 @@ class AdminSosIncidentItem {
     this.driverPhone,
     this.vehiclePlate,
     this.vehicleModel,
-    required this.latitude,
-    required this.longitude,
+    this.latitude,
+    this.longitude,
     required this.address,
     required this.emergencyType,
     this.notes,
@@ -941,8 +944,8 @@ class AdminSosIncidentItem {
       driverPhone: rideDetails['driverPhone']?.toString() ?? json['driverPhone']?.toString(),
       vehiclePlate: rideDetails['vehiclePlate']?.toString() ?? json['vehiclePlate']?.toString(),
       vehicleModel: rideDetails['vehicleModel']?.toString() ?? json['vehicleModel']?.toString(),
-      latitude: _toDouble(json['latitude']) != 0 ? _toDouble(json['latitude']) : 17.448293,
-      longitude: _toDouble(json['longitude']) != 0 ? _toDouble(json['longitude']) : 78.391487,
+      latitude: json['latitude'] == null ? null : double.tryParse(json['latitude'].toString()),
+      longitude: json['longitude'] == null ? null : double.tryParse(json['longitude'].toString()),
       address: json['address']?.toString() ?? 'Live Coordinates',
       emergencyType: json['emergencyType']?.toString() ?? 'SAFETY_THREAT',
       notes: json['notes']?.toString(),
