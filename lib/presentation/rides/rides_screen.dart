@@ -1,15 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:intl/intl.dart';
 import '../../bloc/rides/rides_cubit.dart';
+import '../../bloc/rides/rides_repo.dart';
 import '../../bloc/rides/rides_state.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/admin_models.dart';
 import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/pagination_bar.dart';
 import '../../widgets/responsive_layout.dart';
 import '../../widgets/status_badge.dart';
+import 'widgets/ride_details_dialog.dart';
 
 class RidesScreen extends StatefulWidget {
   const RidesScreen({super.key});
@@ -19,309 +24,112 @@ class RidesScreen extends StatefulWidget {
 }
 
 class _RidesScreenState extends State<RidesScreen> {
+  static const _statusFilters = <(String, String)>[
+    ('ALL', 'All'),
+    ('PUBLISHED', 'Open'),
+    ('FULL', 'Full'),
+    ('IN_PROGRESS', 'In progress'),
+    ('COMPLETED', 'Completed'),
+    ('CANCELLED', 'Cancelled'),
+    ('EXPIRED', 'Expired'),
+  ];
+
   final _searchController = TextEditingController();
+  Timer? _debounce;
   String _selectedStatus = 'ALL';
+
+  /// Rides currently being cancelled, so their buttons can't be hit twice.
+  final Set<String> _cancelling = {};
 
   @override
   void initState() {
     super.initState();
+    // Restore the filters the cubit remembers (e.g. coming back to this tab).
+    final cubit = context.read<RidesCubit>();
+    _selectedStatus = cubit.status ?? 'ALL';
+    _searchController.text = cubit.search ?? '';
     _fetch();
   }
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
 
+  bool get _hasFilters => _selectedStatus != 'ALL' || _searchController.text.trim().isNotEmpty;
+
   void _fetch() {
+    _debounce?.cancel();
     context.read<RidesCubit>().fetchRides(
           status: _selectedStatus == 'ALL' ? null : _selectedStatus,
           search: _searchController.text.trim(),
         );
   }
 
-  Future<void> _launchExternalUrl(String url) async {
-    final uri = Uri.parse(url);
-    try {
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      }
-    } catch (_) {}
+  void _onSearchChanged(String _) {
+    setState(() {}); // show / hide the clear button
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 450), _fetch);
   }
 
-  Future<void> _cancelRide(AdminRideItem ride) async {
-    final result = await showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (context) => ConfirmationDialog(
-        title: 'Emergency Ride Cancellation',
-        message: 'This will cancel the ride from ${ride.startLocationName} to ${ride.endLocationName} and immediately notify the driver and all booked passengers.',
-        confirmText: 'Cancel Ride',
-        confirmColor: AppColors.error,
-        requireReason: true,
-        reasonHint: 'Reason for cancellation (e.g. road accident, strike)...',
-      ),
-    );
+  void _clearFilters() {
+    _searchController.clear();
+    setState(() => _selectedStatus = 'ALL');
+    _fetch();
+  }
 
-    if (result != null && mounted) {
-      final ok = await context.read<RidesCubit>().cancelRide(
-            ride.id,
-            result['reason'] as String? ?? 'Admin force cancellation',
-          );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(ok ? 'Ride cancelled and affected parties notified' : 'Failed to cancel ride'),
-            backgroundColor: ok ? AppColors.success : AppColors.error,
-          ),
-        );
-      }
+  static String _fmtDeparture(String iso) {
+    final dt = DateTime.tryParse(iso);
+    if (dt == null) return iso.isEmpty ? '—' : iso;
+    return DateFormat('d MMM yyyy, h:mm a').format(dt.toLocal());
+  }
+
+  static String _fmtPrice(AdminRideItem r) {
+    if (r.pricingType == 'FREE') return 'Free';
+    if (r.pricePerSeat <= 0) return '—';
+    final v = r.pricePerSeat;
+    return '₹${v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2)}';
+  }
+
+  Future<void> _openDetails(AdminRideItem ride) async {
+    final action = await RideDetailsDialog.show(context, ride, context.read<RidesRepo>());
+    if (action == RideDetailsAction.cancelRide && mounted) {
+      await _cancelRide(ride);
     }
   }
 
-  void _showRideInspectionDialog(AdminRideItem ride) {
-    final canCancel = ride.status == 'PUBLISHED' || ride.status == 'IN_PROGRESS';
-
-    showDialog(
+  Future<void> _cancelRide(AdminRideItem ride) async {
+    if (_cancelling.contains(ride.id)) return;
+    final result = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (dialogCtx) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 620),
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(Icons.alt_route_rounded, color: Color(0xFF0F172A), size: 24),
-                      ),
-                      const SizedBox(width: 14),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Ride Journey Inspection', style: AppTextStyles.h3),
-                          Text('Trip #${ride.id.substring(0, ride.id.length > 8 ? 8 : ride.id.length)}',
-                              style: AppTextStyles.caption),
-                        ],
-                      ),
-                    ],
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.of(dialogCtx).pop(),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-
-              // Route Display Box
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Icon(Icons.trip_origin, size: 18, color: AppColors.success),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('PICKUP LOCATION',
-                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.blueGrey)),
-                              Text(ride.startLocationName, style: AppTextStyles.bodyBold),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 8),
-                      child: Row(
-                        children: [
-                          Container(width: 2, height: 24, color: Colors.grey.shade300),
-                        ],
-                      ),
-                    ),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Icon(Icons.location_on, size: 18, color: AppColors.error),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('DROP OFF DESTINATION',
-                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.blueGrey)),
-                              Text(ride.endLocationName, style: AppTextStyles.bodyBold),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // Ride Meta Grid
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.grey.shade200),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildMetaItem(
-                            'Departure',
-                            ride.departureAt.replaceFirst('T', ' ').split('.').first,
-                            Icons.calendar_today_rounded,
-                          ),
-                        ),
-                        Expanded(
-                          child: _buildMetaItem(
-                            'Seats Left',
-                            '${ride.availableSeats} of ${ride.totalSeats} Available',
-                            Icons.airline_seat_recline_normal_rounded,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const Divider(height: 20),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildMetaItem(
-                            'Vehicle Assigned',
-                            ride.vehiclePlate ?? 'Plate Verified',
-                            Icons.directions_car_rounded,
-                          ),
-                        ),
-                        Expanded(
-                          child: _buildMetaItem(
-                            'Price / Contribution',
-                            ride.pricePerSeat > 0 ? '₹${ride.pricePerSeat.toStringAsFixed(0)} / seat' : 'Fuel Shared',
-                            Icons.payments_outlined,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // Driver Card
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      backgroundColor: AppColors.primary.withValues(alpha: 0.3),
-                      child: Text(
-                        (ride.driverName != null && ride.driverName!.isNotEmpty) ? ride.driverName![0] : 'D',
-                        style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(ride.driverName ?? 'Driver Host', style: AppTextStyles.bodyBold),
-                          Text(ride.driverPhone != null ? 'Phone: ${ride.driverPhone}' : 'Verified Ride Host',
-                              style: AppTextStyles.caption),
-                        ],
-                      ),
-                    ),
-                    if (ride.driverPhone != null && ride.driverPhone!.isNotEmpty)
-                      OutlinedButton.icon(
-                        icon: const Icon(Icons.phone, size: 14),
-                        label: const Text('Call Host'),
-                        onPressed: () => _launchExternalUrl('tel:${ride.driverPhone}'),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // Actions
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.of(dialogCtx).pop(),
-                    child: const Text('Close'),
-                  ),
-                  if (canCancel) ...[
-                    const SizedBox(width: 12),
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.errorBg,
-                        foregroundColor: AppColors.error,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                      icon: const Icon(Icons.cancel_rounded, size: 16),
-                      label: const Text('Force Cancel Ride'),
-                      onPressed: () {
-                        Navigator.of(dialogCtx).pop();
-                        _cancelRide(ride);
-                      },
-                    ),
-                  ],
-                ],
-              ),
-            ],
-          ),
-        ),
+      builder: (context) => ConfirmationDialog(
+        title: 'Cancel this ride?',
+        message:
+            'The ride from ${ride.startLocationName} to ${ride.endLocationName} will be cancelled. The driver and every booked passenger are notified right away. This cannot be undone.',
+        confirmText: 'Cancel Ride',
+        confirmColor: AppColors.error,
+        requireReason: true,
+        reasonHint: 'Reason for cancellation (e.g. road closed, safety concern)...',
       ),
     );
-  }
 
-  Widget _buildMetaItem(String title, String val, IconData icon) {
-    return Row(
-      children: [
-        Icon(icon, size: 18, color: Colors.blueGrey),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
-              Text(val, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13), maxLines: 1),
-            ],
-          ),
-        ),
-      ],
+    if (result == null || !mounted) return;
+    final cubit = context.read<RidesCubit>();
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _cancelling.add(ride.id));
+    final ok = await cubit.cancelRide(
+      ride.id,
+      (result['reason'] as String?)?.trim().isNotEmpty == true ? (result['reason'] as String).trim() : 'Admin force cancellation',
+    );
+    if (!mounted) return;
+    setState(() => _cancelling.remove(ride.id));
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(ok ? 'Ride cancelled. The driver and passengers have been notified.' : 'Could not cancel the ride. Please try again.'),
+        backgroundColor: ok ? AppColors.success : AppColors.error,
+      ),
     );
   }
 
@@ -332,166 +140,30 @@ class _RidesScreenState extends State<RidesScreen> {
     return Scaffold(
       backgroundColor: AppColors.lightBg,
       body: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.all(isMobile ? 12 : 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Controls Bar
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Wrap(
-                  spacing: 16,
-                  runSpacing: 12,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    SizedBox(
-                      width: isMobile ? double.infinity : 280,
-                      child: TextField(
-                        controller: _searchController,
-                        onSubmitted: (_) => _fetch(),
-                        decoration: InputDecoration(
-                          hintText: 'Search route, origin, destination...',
-                          prefixIcon: const Icon(Icons.search),
-                          suffixIcon: IconButton(
-                            icon: const Icon(Icons.clear, size: 16),
-                            onPressed: () {
-                              _searchController.clear();
-                              _fetch();
-                            },
-                          ),
-                        ),
-                      ),
-                    ),
-                    DropdownButton<String>(
-                      value: _selectedStatus,
-                      items: const [
-                        DropdownMenuItem(value: 'ALL', child: Text('All Rides')),
-                        DropdownMenuItem(value: 'PUBLISHED', child: Text('Published / Open')),
-                        DropdownMenuItem(value: 'IN_PROGRESS', child: Text('In Progress')),
-                        DropdownMenuItem(value: 'COMPLETED', child: Text('Completed')),
-                        DropdownMenuItem(value: 'CANCELLED', child: Text('Cancelled')),
-                      ],
-                      onChanged: (val) {
-                        if (val != null) {
-                          setState(() => _selectedStatus = val);
-                          _fetch();
-                        }
-                      },
-                    ),
-                    ElevatedButton.icon(
-                      onPressed: _fetch,
-                      icon: const Icon(Icons.refresh, size: 16),
-                      label: const Text('Refresh'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            _toolbar(isMobile),
             const SizedBox(height: 16),
-
-            // Rides List
             Expanded(
               child: BlocBuilder<RidesCubit, RidesState>(
                 builder: (context, state) {
-                  if (state is RidesLoading) {
-                    return const Center(child: CircularProgressIndicator(color: AppColors.primary));
+                  if (state is RidesLoading || state is RidesInitial) {
+                    return const Center(child: CircularProgressIndicator(color: AppColors.primaryDark));
                   }
 
                   if (state is RidesError) {
                     return EmptyState(
-                      title: 'Error loading rides',
+                      title: 'Couldn\'t load rides',
                       message: state.message,
-                      onRetry: _fetch,
+                      icon: Icons.cloud_off_rounded,
+                      onRetry: () => context.read<RidesCubit>().refresh(),
                     );
                   }
 
-                  if (state is RidesLoaded) {
-                    final rides = state.rides;
-                    if (rides.isEmpty) {
-                      return const EmptyState(
-                        title: 'No rides found',
-                        message: 'No rides match your filter criteria.',
-                        icon: Icons.alt_route_outlined,
-                      );
-                    }
-
-                    if (isMobile) {
-                      return ListView.separated(
-                        itemCount: rides.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 12),
-                        itemBuilder: (context, i) => _buildMobileRideCard(rides[i]),
-                      );
-                    }
-
-                    return Card(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(minWidth: MediaQuery.of(context).size.width - 320),
-                            child: DataTable(
-                              headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
-                              columns: const [
-                                DataColumn(label: Text('Route')),
-                                DataColumn(label: Text('Driver Host')),
-                                DataColumn(label: Text('Departure Time')),
-                                DataColumn(label: Text('Seats')),
-                                DataColumn(label: Text('Status')),
-                                DataColumn(label: Text('Actions')),
-                              ],
-                              rows: rides.map((r) {
-                                final canCancel = r.status == 'PUBLISHED' || r.status == 'IN_PROGRESS';
-
-                                return DataRow(cells: [
-                                  DataCell(
-                                    Row(
-                                      children: [
-                                        const Icon(Icons.trip_origin, size: 14, color: AppColors.success),
-                                        const SizedBox(width: 6),
-                                        Text(r.startLocationName, style: AppTextStyles.bodyBold),
-                                        const Padding(
-                                          padding: EdgeInsets.symmetric(horizontal: 6),
-                                          child: Icon(Icons.arrow_forward, size: 14, color: AppColors.unselect),
-                                        ),
-                                        const Icon(Icons.location_on, size: 14, color: AppColors.error),
-                                        const SizedBox(width: 6),
-                                        Text(r.endLocationName, style: AppTextStyles.bodyBold),
-                                      ],
-                                    ),
-                                  ),
-                                  DataCell(Text(r.driverName ?? 'Driver')),
-                                  DataCell(Text(r.departureAt.replaceFirst('T', ' ').split('.').first)),
-                                  DataCell(Text('${r.availableSeats}/${r.totalSeats} Available')),
-                                  DataCell(StatusBadge(status: r.status)),
-                                  DataCell(
-                                    Row(
-                                      children: [
-                                        IconButton(
-                                          icon: const Icon(Icons.remove_red_eye_outlined, color: AppColors.info),
-                                          tooltip: 'View Route & Ride Details',
-                                          onPressed: () => _showRideInspectionDialog(r),
-                                        ),
-                                        if (canCancel)
-                                          IconButton(
-                                            icon: const Icon(Icons.cancel, color: AppColors.error),
-                                            tooltip: 'Cancel Ride',
-                                            onPressed: () => _cancelRide(r),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                ]);
-                              }).toList(),
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  }
-
-                  return const SizedBox.shrink();
+                  if (state is! RidesLoaded) return const SizedBox.shrink();
+                  return _loadedBody(state, isMobile);
                 },
               ),
             ),
@@ -501,9 +173,7 @@ class _RidesScreenState extends State<RidesScreen> {
     );
   }
 
-  Widget _buildMobileRideCard(AdminRideItem ride) {
-    final canCancel = ride.status == 'PUBLISHED' || ride.status == 'IN_PROGRESS';
-
+  Widget _toolbar(bool isMobile) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -511,40 +181,422 @@ class _RidesScreenState extends State<RidesScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Driver: ${ride.driverName ?? "Driver"}', style: AppTextStyles.caption),
-                StatusBadge(status: ride.status),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text('${ride.startLocationName} ➔ ${ride.endLocationName}', style: AppTextStyles.bodyBold),
-            const SizedBox(height: 6),
-            Text('Seats: ${ride.availableSeats}/${ride.totalSeats} | Departure: ${ride.departureAt.split("T").first}', style: AppTextStyles.caption),
-            const SizedBox(height: 12),
-            Row(
               children: [
                 Expanded(
-                  child: OutlinedButton.icon(
-                    icon: const Icon(Icons.remove_red_eye_outlined, size: 16),
-                    label: const Text('View Details'),
-                    onPressed: () => _showRideInspectionDialog(ride),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Rides', style: AppTextStyles.h3),
+                      BlocBuilder<RidesCubit, RidesState>(
+                        buildWhen: (a, b) => b is RidesLoaded || a.runtimeType != b.runtimeType,
+                        builder: (context, state) => Text(
+                          state is RidesLoaded
+                              ? '${state.total} ride${state.total == 1 ? '' : 's'}${_hasFilters ? ' match your filters' : ' on the platform'} • tap a ride to see full details'
+                              : 'All carpool and bike-pool rides posted on the platform',
+                          style: AppTextStyles.caption,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                if (canCancel) ...[
-                  const SizedBox(width: 8),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(foregroundColor: AppColors.error),
-                    icon: const Icon(Icons.cancel, size: 16),
-                    label: const Text('Cancel'),
-                    onPressed: () => _cancelRide(ride),
-                  ),
+                if (!isMobile) ...[
+                  SizedBox(width: 300, child: _searchField()),
+                  const SizedBox(width: 12),
                 ],
+                BlocBuilder<RidesCubit, RidesState>(
+                  builder: (context, state) {
+                    final busy = state is RidesLoading || (state is RidesLoaded && state.refreshing);
+                    return IconButton.filledTonal(
+                      tooltip: 'Refresh',
+                      onPressed: busy ? null : () => context.read<RidesCubit>().refresh(),
+                      icon: busy
+                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(Icons.refresh_rounded),
+                    );
+                  },
+                ),
               ],
+            ),
+            if (isMobile) ...[
+              const SizedBox(height: 12),
+              _searchField(),
+            ],
+            const SizedBox(height: 12),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  ..._statusFilters.map((f) {
+                    final selected = _selectedStatus == f.$1;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(f.$2),
+                        selected: selected,
+                        showCheckmark: false,
+                        selectedColor: AppColors.primary,
+                        backgroundColor: Colors.white,
+                        side: BorderSide(color: selected ? AppColors.primaryDark : AppColors.lightBorder),
+                        labelStyle: TextStyle(
+                          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                          color: AppColors.textDark,
+                          fontSize: 13,
+                        ),
+                        onSelected: (_) {
+                          if (selected) return;
+                          setState(() => _selectedStatus = f.$1);
+                          _fetch();
+                        },
+                      ),
+                    );
+                  }),
+                  if (_hasFilters)
+                    TextButton.icon(
+                      onPressed: _clearFilters,
+                      icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
+                      label: const Text('Clear filters'),
+                    ),
+                ],
+              ),
             ),
           ],
         ),
       ),
     );
   }
+
+  Widget _searchField() {
+    return TextField(
+      controller: _searchController,
+      onChanged: _onSearchChanged,
+      onSubmitted: (_) => _fetch(),
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        isDense: true,
+        hintText: 'Search pickup, drop or driver name',
+        prefixIcon: const Icon(Icons.search, size: 20),
+        suffixIcon: _searchController.text.isEmpty
+            ? null
+            : IconButton(
+                tooltip: 'Clear search',
+                icon: const Icon(Icons.close, size: 16),
+                onPressed: () {
+                  _searchController.clear();
+                  setState(() {});
+                  _fetch();
+                },
+              ),
+      ),
+    );
+  }
+
+  Widget _loadedBody(RidesLoaded state, bool isMobile) {
+    final cubit = context.read<RidesCubit>();
+    final rides = state.rides;
+
+    final banner = state.refreshError == null
+        ? null
+        : Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.errorBg,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.error_outline, color: AppColors.error, size: 18),
+                const SizedBox(width: 8),
+                Expanded(child: Text(state.refreshError!, style: const TextStyle(color: AppColors.error, fontSize: 13))),
+                TextButton(onPressed: cubit.refresh, child: const Text('Retry')),
+              ],
+            ),
+          );
+
+    if (rides.isEmpty) {
+      return Column(
+        children: [
+          ?banner,
+          if (state.refreshing) const LinearProgressIndicator(minHeight: 2, color: AppColors.primaryDark),
+          Expanded(
+            child: _hasFilters
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const EmptyState(
+                          title: 'No matching rides',
+                          message: 'No rides match this search or status. Try a different filter.',
+                          icon: Icons.search_off_rounded,
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: _clearFilters,
+                          icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
+                          label: const Text('Clear filters'),
+                        ),
+                      ],
+                    ),
+                  )
+                : const EmptyState(
+                    title: 'No rides yet',
+                    message: 'Rides appear here as soon as drivers publish them.',
+                    icon: Icons.alt_route_outlined,
+                  ),
+          ),
+        ],
+      );
+    }
+
+    final list = isMobile ? _mobileList(rides) : _table(rides);
+
+    return Column(
+      children: [
+        ?banner,
+        Expanded(
+          child: Card(
+            clipBehavior: Clip.antiAlias,
+            margin: EdgeInsets.zero,
+            child: Column(
+              children: [
+                SizedBox(
+                  height: 2,
+                  child: state.refreshing ? const LinearProgressIndicator(minHeight: 2, color: AppColors.primaryDark) : null,
+                ),
+                Expanded(
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 150),
+                    opacity: state.refreshing ? 0.5 : 1,
+                    child: IgnorePointer(ignoring: state.refreshing, child: list),
+                  ),
+                ),
+                const Divider(height: 1),
+                PaginationBar(
+                  page: state.page,
+                  totalPages: state.totalPages,
+                  total: state.total,
+                  limit: state.limit,
+                  busy: state.refreshing,
+                  itemLabel: 'rides',
+                  onPageChanged: cubit.goToPage,
+                  onLimitChanged: cubit.setPageSize,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _table(List<AdminRideItem> rides) {
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: constraints.maxWidth),
+            child: DataTable(
+              showCheckboxColumn: false,
+              headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
+              headingTextStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: AppColors.textMuted),
+              dataRowMinHeight: 56,
+              dataRowMaxHeight: 64,
+              columns: const [
+                DataColumn(label: Text('ROUTE')),
+                DataColumn(label: Text('DRIVER')),
+                DataColumn(label: Text('DEPARTURE')),
+                DataColumn(label: Text('SEATS')),
+                DataColumn(label: Text('PRICE / SEAT')),
+                DataColumn(label: Text('BOOKINGS'), numeric: true),
+                DataColumn(label: Text('STATUS')),
+                DataColumn(label: Text('')),
+              ],
+              rows: rides.map((r) {
+                final busy = _cancelling.contains(r.id);
+                return DataRow(
+                  // Tapping anywhere on the row opens the details.
+                  onSelectChanged: (_) => _openDetails(r),
+                  cells: [
+                    DataCell(
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 320),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _routeLine(Icons.trip_origin, AppColors.success, r.startLocationName),
+                            const SizedBox(height: 4),
+                            _routeLine(Icons.location_on, AppColors.error, r.endLocationName),
+                          ],
+                        ),
+                      ),
+                    ),
+                    DataCell(
+                      Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(r.driverName ?? 'Driver', style: AppTextStyles.bodyBold),
+                          if (r.vehicleModel != null || r.vehiclePlate != null)
+                            Text(
+                              [r.vehicleModel, r.vehiclePlate].whereType<String>().where((s) => s.isNotEmpty).join(' • '),
+                              style: AppTextStyles.caption,
+                            ),
+                        ],
+                      ),
+                    ),
+                    DataCell(Text(_fmtDeparture(r.departureAt))),
+                    DataCell(_seatMeter(r)),
+                    DataCell(Text(_fmtPrice(r))),
+                    DataCell(Text('${r.bookingsCount}')),
+                    DataCell(StatusBadge(status: r.status)),
+                    DataCell(
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.visibility_outlined, color: AppColors.info, size: 20),
+                            tooltip: 'View details',
+                            onPressed: () => _openDetails(r),
+                          ),
+                          if (r.canCancel)
+                            busy
+                                ? const Padding(
+                                    padding: EdgeInsets.all(12),
+                                    child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                                  )
+                                : IconButton(
+                                    icon: const Icon(Icons.cancel_outlined, color: AppColors.error, size: 20),
+                                    tooltip: 'Cancel ride',
+                                    onPressed: () => _cancelRide(r),
+                                  ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              }).toList(),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _routeLine(IconData icon, Color color, String text) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: color),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(text.isEmpty ? '—' : text,
+                style: AppTextStyles.bodyBold.copyWith(fontSize: 13), maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+        ],
+      );
+
+  Widget _seatMeter(AdminRideItem r) {
+    final total = r.totalSeats <= 0 ? 0 : r.totalSeats;
+    final booked = (r.totalSeats - r.availableSeats).clamp(0, total);
+    final fraction = total == 0 ? 0.0 : booked / total;
+    return SizedBox(
+      width: 90,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('$booked / $total booked', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: fraction,
+              minHeight: 5,
+              backgroundColor: AppColors.lightDivider,
+              color: fraction >= 1 ? AppColors.warning : AppColors.success,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _mobileList(List<AdminRideItem> rides) {
+    return ListView.separated(
+      padding: const EdgeInsets.all(12),
+      itemCount: rides.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (context, i) => _mobileRideCard(rides[i]),
+    );
+  }
+
+  Widget _mobileRideCard(AdminRideItem ride) {
+    final busy = _cancelling.contains(ride.id);
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => _openDetails(ride),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.lightBorder),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: Text(ride.driverName ?? 'Driver', style: AppTextStyles.bodyBold)),
+                  StatusBadge(status: ride.status),
+                ],
+              ),
+              const SizedBox(height: 10),
+              _routeLine(Icons.trip_origin, AppColors.success, ride.startLocationName),
+              const SizedBox(height: 4),
+              _routeLine(Icons.location_on, AppColors.error, ride.endLocationName),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 14,
+                runSpacing: 4,
+                children: [
+                  _meta(Icons.schedule_rounded, _fmtDeparture(ride.departureAt)),
+                  _meta(Icons.event_seat_outlined, '${(ride.totalSeats - ride.availableSeats).clamp(0, ride.totalSeats)}/${ride.totalSeats} booked'),
+                  _meta(Icons.payments_outlined, _fmtPrice(ride)),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  const Text('Tap for full details', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                  const Spacer(),
+                  if (ride.canCancel)
+                    busy
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                        : TextButton.icon(
+                            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+                            icon: const Icon(Icons.cancel_outlined, size: 16),
+                            label: const Text('Cancel ride'),
+                            onPressed: () => _cancelRide(ride),
+                          ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _meta(IconData icon, String text) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: AppColors.textMuted),
+          const SizedBox(width: 4),
+          Text(text, style: AppTextStyles.caption),
+        ],
+      );
 }

@@ -6,6 +6,7 @@ import '../../bloc/reports/reports_state.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/admin_models.dart';
+import '../../widgets/pagination_bar.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/status_badge.dart';
 
@@ -360,7 +361,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
                     controller: _tabController,
                     children: [
                       _buildSosDispatchTab(state.sosIncidents),
-                      _buildReportsTab(state.reports),
+                      _buildReportsTab(state),
                       _buildAppUpdateConfigTab(state.appConfig),
                     ],
                   );
@@ -760,7 +761,9 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
   // TAB 2: USER SAFETY REPORTS
   // -------------------------------------------------------------
 
-  Widget _buildReportsTab(List<AdminReportItem> reports) {
+  Widget _buildReportsTab(ReportsLoaded state) {
+    final reports = state.reports;
+    final cubit = context.read<ReportsCubit>();
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -780,7 +783,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
                     items: const [
                       DropdownMenuItem(value: 'ALL', child: Text('All Grievances')),
                       DropdownMenuItem(value: 'OPEN', child: Text('Open Unresolved')),
-                      DropdownMenuItem(value: 'INVESTIGATING', child: Text('Under Investigation')),
+                      DropdownMenuItem(value: 'UNDER_INVESTIGATION', child: Text('Under Investigation')),
                       DropdownMenuItem(value: 'RESOLVED', child: Text('Resolved Tickets')),
                       DropdownMenuItem(value: 'DISMISSED', child: Text('Dismissed')),
                     ],
@@ -792,7 +795,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
                     },
                   ),
                   const Spacer(),
-                  Text('Showing ${reports.length} Reports', style: AppTextStyles.caption),
+                  Text('${state.pageInfo.total} report${state.pageInfo.total == 1 ? '' : 's'}', style: AppTextStyles.caption),
                 ],
               ),
             ),
@@ -845,7 +848,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
                         ],
                       ],
                     ),
-                    trailing: item.status != 'RESOLVED'
+                    trailing: (item.status != 'RESOLVED' && item.status != 'DISMISSED')
                         ? ElevatedButton(
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppColors.primary,
@@ -859,6 +862,15 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
                 },
               ),
             ),
+          PagedFooter(
+            info: state.pageInfo,
+            refreshing: state.refreshing,
+            error: state.refreshError,
+            itemLabel: 'reports',
+            onPageChanged: cubit.goToPage,
+            onLimitChanged: cubit.setPageSize,
+            onRetry: cubit.refresh,
+          ),
         ],
       ),
     );

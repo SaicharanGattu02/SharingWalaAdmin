@@ -6,6 +6,7 @@ import '../../bloc/vehicles/vehicles_state.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/admin_models.dart';
+import '../../widgets/pagination_bar.dart';
 import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/responsive_layout.dart';
@@ -614,6 +615,21 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
                   return const SizedBox.shrink();
                 },
               ),
+            ),
+            BlocBuilder<VehiclesCubit, VehiclesState>(
+              builder: (context, state) {
+                if (state is! VehiclesLoaded) return const SizedBox.shrink();
+                final cubit = context.read<VehiclesCubit>();
+                return PagedFooter(
+                  info: state.pageInfo,
+                  refreshing: state.refreshing,
+                  error: state.refreshError,
+                  itemLabel: 'vehicles',
+                  onPageChanged: cubit.goToPage,
+                  onLimitChanged: cubit.setPageSize,
+                  onRetry: cubit.refresh,
+                );
+              },
             ),
           ],
         ),

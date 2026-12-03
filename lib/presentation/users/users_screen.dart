@@ -8,6 +8,7 @@ import '../../core/theme/app_text_styles.dart';
 import '../../models/admin_models.dart';
 import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/pagination_bar.dart';
 import '../../widgets/responsive_layout.dart';
 import '../../widgets/status_badge.dart';
 import 'widgets/user_details_view.dart';
@@ -317,6 +318,21 @@ class _UsersScreenState extends State<UsersScreen> {
                   return const SizedBox.shrink();
                 },
               ),
+            ),
+            BlocBuilder<UsersCubit, UsersState>(
+              builder: (context, state) {
+                if (state is! UsersLoaded) return const SizedBox.shrink();
+                final cubit = context.read<UsersCubit>();
+                return PagedFooter(
+                  info: state.pageInfo,
+                  refreshing: state.refreshing,
+                  error: state.refreshError,
+                  itemLabel: 'users',
+                  onPageChanged: cubit.goToPage,
+                  onLimitChanged: cubit.setPageSize,
+                  onRetry: cubit.refresh,
+                );
+              },
             ),
           ],
         ),

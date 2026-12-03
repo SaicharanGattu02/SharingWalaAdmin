@@ -402,7 +402,12 @@ class AdminRideItem {
   final String? driverPhone;
   final String? vehiclePlate;
   final String? vehicleModel;
+  final String? vehicleType;
   final double pricePerSeat;
+  final String pricingType;
+  final String rideType;
+  final bool womenOnly;
+  final int bookingsCount;
 
   AdminRideItem({
     required this.id,
@@ -416,13 +421,24 @@ class AdminRideItem {
     this.driverPhone,
     this.vehiclePlate,
     this.vehicleModel,
+    this.vehicleType,
     this.pricePerSeat = 0.0,
+    this.pricingType = '',
+    this.rideType = '',
+    this.womenOnly = false,
+    this.bookingsCount = 0,
   });
 
+  /// Whether an admin may still force-cancel this ride.
+  bool get canCancel => const {'PUBLISHED', 'FULL', 'IN_PROGRESS', 'DRAFT'}.contains(status);
+
   factory AdminRideItem.fromJson(Map<String, dynamic> json) {
-    final driver = json['driver'] as Map<String, dynamic>? ?? {};
-    final user = driver['user'] as Map<String, dynamic>? ?? {};
-    final vehicle = json['vehicle'] as Map<String, dynamic>? ?? {};
+    final driver = json['driver'] is Map ? Map<String, dynamic>.from(json['driver']) : <String, dynamic>{};
+    final user = driver['user'] is Map ? Map<String, dynamic>.from(driver['user']) : <String, dynamic>{};
+    final vehicle = json['vehicle'] is Map ? Map<String, dynamic>.from(json['vehicle']) : <String, dynamic>{};
+    final pricing = json['pricing'] is Map ? Map<String, dynamic>.from(json['pricing']) : <String, dynamic>{};
+    final count = json['_count'] is Map ? Map<String, dynamic>.from(json['_count']) : <String, dynamic>{};
+    final model = '${vehicle['make'] ?? ''} ${vehicle['model'] ?? ''}'.trim();
 
     return AdminRideItem(
       id: json['id']?.toString() ?? '',
@@ -435,10 +451,13 @@ class AdminRideItem {
       driverName: user['displayName']?.toString() ?? json['driverName']?.toString() ?? 'Driver',
       driverPhone: user['phone']?.toString() ?? json['driverPhone']?.toString(),
       vehiclePlate: vehicle['registrationNumber']?.toString() ?? vehicle['plateNumber']?.toString() ?? json['vehiclePlate']?.toString(),
-      vehicleModel: '${vehicle['make'] ?? ""} ${vehicle['model'] ?? ""}'.trim().isNotEmpty 
-          ? '${vehicle['make'] ?? ""} ${vehicle['model'] ?? ""}'.trim() 
-          : json['vehicleModel']?.toString(),
-      pricePerSeat: _toDouble(json['pricePerSeat'] ?? json['fare'] ?? json['price']),
+      vehicleModel: model.isNotEmpty ? model : json['vehicleModel']?.toString(),
+      vehicleType: vehicle['vehicleType']?.toString(),
+      pricePerSeat: _toDouble(pricing['costPerSeat'] ?? json['pricePerSeat'] ?? json['fare'] ?? json['price']),
+      pricingType: pricing['pricingType']?.toString() ?? '',
+      rideType: json['rideType']?.toString() ?? '',
+      womenOnly: json['womenOnly'] == true,
+      bookingsCount: _toInt(count['bookings']),
     );
   }
 }

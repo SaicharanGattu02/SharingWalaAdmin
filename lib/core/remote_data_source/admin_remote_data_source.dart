@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import '../../models/admin_models.dart';
 import '../../models/admin_extra_models.dart';
+import '../../models/admin_page.dart';
 import '../../services/api_client.dart';
 import '../api_config/admin_endpoints.dart';
 
@@ -9,15 +10,16 @@ abstract class AdminRemoteDataSource {
   Future<AdminAuthResponse> verifyOtp({required String tempToken, required String otp});
   Future<bool> resendOtp({required String tempToken});
   Future<DashboardStats> getDashboardStats();
-  Future<List<AdminUserItem>> getUsers({String? search, String? status, String? role});
+  Future<AdminPage<AdminUserItem>> getUsers({String? search, String? status, String? role, int page = 1, int limit = 20});
   Future<bool> updateUserStatus(String userId, String status, {String? reason});
-  Future<List<AdminDriverItem>> getDrivers({String? status, String? search});
+  Future<AdminPage<AdminDriverItem>> getDrivers({String? status, String? search, int page = 1, int limit = 20});
   Future<bool> verifyDriver(String driverId, String status, {String? reason});
-  Future<List<AdminVehicleItem>> getVehicles({String? status, String? vehicleType});
+  Future<AdminPage<AdminVehicleItem>> getVehicles({String? status, String? vehicleType, int page = 1, int limit = 20});
   Future<bool> verifyVehicle(String vehicleId, String status, {String? reason});
-  Future<List<AdminRideItem>> getRides({String? status, String? search});
+  Future<AdminPage<AdminRideItem>> getRides({String? status, String? search, int page = 1, int limit = 20});
+  Future<AdminRideDetails> getRideDetails(String rideId);
   Future<bool> cancelRide(String rideId, String reason);
-  Future<List<AdminReportItem>> getReports({String? status});
+  Future<AdminPage<AdminReportItem>> getReports({String? status, int page = 1, int limit = 20});
   Future<bool> resolveReport(String reportId, String status, String adminNotes, {bool penalize = false, String penalty = 'NONE'});
   Future<List<AdminCommunityItem>> getCommunities();
   Future<bool> createCommunity(Map<String, dynamic> data);
@@ -122,15 +124,15 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
   }
 
   @override
-  Future<List<AdminUserItem>> getUsers({String? search, String? status, String? role}) async {
-    final query = <String, dynamic>{};
+  Future<AdminPage<AdminUserItem>> getUsers({String? search, String? status, String? role, int page = 1, int limit = 20}) async {
+    final query = <String, dynamic>{'page': page, 'limit': limit};
     if (search != null && search.isNotEmpty) query['search'] = search;
     if (status != null && status.isNotEmpty) query['status'] = status;
     if (role != null && role.isNotEmpty) query['role'] = role;
 
     final response = await dio.get(AdminEndpoints.users, queryParameters: query);
-    final list = response.data['data']['users'] as List<dynamic>? ?? [];
-    return list.map((e) => AdminUserItem.fromJson(e as Map<String, dynamic>)).toList();
+    return AdminPage.fromData(response.data['data'], 'users', AdminUserItem.fromJson,
+        requestedPage: page, requestedLimit: limit);
   }
 
   @override
@@ -143,14 +145,14 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
   }
 
   @override
-  Future<List<AdminDriverItem>> getDrivers({String? status, String? search}) async {
-    final query = <String, dynamic>{};
+  Future<AdminPage<AdminDriverItem>> getDrivers({String? status, String? search, int page = 1, int limit = 20}) async {
+    final query = <String, dynamic>{'page': page, 'limit': limit};
     if (status != null && status.isNotEmpty) query['status'] = status;
     if (search != null && search.isNotEmpty) query['search'] = search;
 
     final response = await dio.get(AdminEndpoints.drivers, queryParameters: query);
-    final list = response.data['data']['drivers'] as List<dynamic>? ?? [];
-    return list.map((e) => AdminDriverItem.fromJson(e as Map<String, dynamic>)).toList();
+    return AdminPage.fromData(response.data['data'], 'drivers', AdminDriverItem.fromJson,
+        requestedPage: page, requestedLimit: limit);
   }
 
   @override
@@ -163,14 +165,14 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
   }
 
   @override
-  Future<List<AdminVehicleItem>> getVehicles({String? status, String? vehicleType}) async {
-    final query = <String, dynamic>{};
+  Future<AdminPage<AdminVehicleItem>> getVehicles({String? status, String? vehicleType, int page = 1, int limit = 20}) async {
+    final query = <String, dynamic>{'page': page, 'limit': limit};
     if (status != null && status.isNotEmpty) query['status'] = status;
     if (vehicleType != null && vehicleType.isNotEmpty) query['vehicleType'] = vehicleType;
 
     final response = await dio.get(AdminEndpoints.vehicles, queryParameters: query);
-    final list = response.data['data']['vehicles'] as List<dynamic>? ?? [];
-    return list.map((e) => AdminVehicleItem.fromJson(e as Map<String, dynamic>)).toList();
+    return AdminPage.fromData(response.data['data'], 'vehicles', AdminVehicleItem.fromJson,
+        requestedPage: page, requestedLimit: limit);
   }
 
   @override
@@ -183,14 +185,27 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
   }
 
   @override
-  Future<List<AdminRideItem>> getRides({String? status, String? search}) async {
-    final query = <String, dynamic>{};
+  Future<AdminPage<AdminRideItem>> getRides({String? status, String? search, int page = 1, int limit = 20}) async {
+    final query = <String, dynamic>{'page': page, 'limit': limit};
     if (status != null && status.isNotEmpty) query['status'] = status;
     if (search != null && search.isNotEmpty) query['search'] = search;
 
     final response = await dio.get(AdminEndpoints.rides, queryParameters: query);
-    final list = response.data['data']['rides'] as List<dynamic>? ?? [];
-    return list.map((e) => AdminRideItem.fromJson(e as Map<String, dynamic>)).toList();
+    return AdminPage.fromData(
+      response.data['data'],
+      'rides',
+      AdminRideItem.fromJson,
+      requestedPage: page,
+      requestedLimit: limit,
+    );
+  }
+
+  @override
+  Future<AdminRideDetails> getRideDetails(String rideId) async {
+    final response = await dio.get(AdminEndpoints.rideDetails(rideId));
+    final data = response.data['data'];
+    if (data is! Map) throw Exception('Ride details are not available');
+    return AdminRideDetails(Map<String, dynamic>.from(data));
   }
 
   @override
@@ -203,13 +218,13 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
   }
 
   @override
-  Future<List<AdminReportItem>> getReports({String? status}) async {
-    final query = <String, dynamic>{};
+  Future<AdminPage<AdminReportItem>> getReports({String? status, int page = 1, int limit = 20}) async {
+    final query = <String, dynamic>{'page': page, 'limit': limit};
     if (status != null && status.isNotEmpty) query['status'] = status;
 
     final response = await dio.get(AdminEndpoints.reports, queryParameters: query);
-    final list = response.data['data']['reports'] as List<dynamic>? ?? [];
-    return list.map((e) => AdminReportItem.fromJson(e as Map<String, dynamic>)).toList();
+    return AdminPage.fromData(response.data['data'], 'reports', AdminReportItem.fromJson,
+        requestedPage: page, requestedLimit: limit);
   }
 
   @override

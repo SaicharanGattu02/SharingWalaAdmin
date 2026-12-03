@@ -1,14 +1,15 @@
 import '../../core/remote_data_source/admin_remote_data_source.dart';
 import '../../models/admin_extra_models.dart';
 import '../../models/admin_models.dart';
+import '../../models/admin_page.dart';
 
 class UsersRepo {
   final AdminRemoteDataSource remoteDataSource;
 
   UsersRepo({required this.remoteDataSource});
 
-  Future<List<AdminUserItem>> getUsers({String? search, String? status, String? role}) {
-    return remoteDataSource.getUsers(search: search, status: status, role: role);
+  Future<AdminPage<AdminUserItem>> getUsers({String? search, String? status, String? role, int page = 1, int limit = 20}) {
+    return remoteDataSource.getUsers(search: search, status: status, role: role, page: page, limit: limit);
   }
 
   Future<bool> updateUserStatus(String userId, String status, {String? reason}) {

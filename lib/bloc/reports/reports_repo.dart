@@ -1,13 +1,14 @@
 import '../../core/remote_data_source/admin_remote_data_source.dart';
 import '../../models/admin_models.dart';
+import '../../models/admin_page.dart';
 
 class ReportsRepo {
   final AdminRemoteDataSource remoteDataSource;
 
   ReportsRepo({required this.remoteDataSource});
 
-  Future<List<AdminReportItem>> getReports({String? status}) {
-    return remoteDataSource.getReports(status: status);
+  Future<AdminPage<AdminReportItem>> getReports({String? status, int page = 1, int limit = 20}) {
+    return remoteDataSource.getReports(status: status, page: page, limit: limit);
   }
 
   Future<bool> resolveReport(
