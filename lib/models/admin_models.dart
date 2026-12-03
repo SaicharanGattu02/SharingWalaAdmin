@@ -871,7 +871,7 @@ class StrangerReelItem {
       title: json['title']?.toString() ?? json['caption']?.toString() ?? 'Travel Reel',
       description: json['description']?.toString(),
       videoUrl: json['videoUrl']?.toString() ?? '',
-      thumbnailUrl: json['thumbnailUrl']?.toString() ?? json['coverUrl']?.toString() ?? 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=80',
+      thumbnailUrl: json['thumbnailUrl']?.toString() ?? json['coverUrl']?.toString(),
       userName: user['name']?.toString() ?? json['userName']?.toString() ?? 'Creator',
       userAvatar: user['avatar']?.toString() ?? json['userAvatar']?.toString(),
       likesCount: _toInt(json['likesCount'] ?? json['likes']),

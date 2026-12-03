@@ -149,8 +149,8 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: Colors.amber.shade50,
-                                  border: Border.all(color: Colors.amber.shade400),
+                                  color: Colors.white,
+                                  border: Border.all(color: AppColors.textDark, width: 1.2),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
@@ -515,10 +515,10 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
                     return Card(
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(12),
-                        child: SingleChildScrollView(
+                        child: LayoutBuilder(builder: (context, box) => SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           child: ConstrainedBox(
-                            constraints: BoxConstraints(minWidth: MediaQuery.of(context).size.width - 320),
+                            constraints: BoxConstraints(minWidth: box.maxWidth),
                             child: DataTable(
                               headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
                               columns: const [
@@ -537,8 +537,8 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                       decoration: BoxDecoration(
-                                        color: Colors.amber.shade50,
-                                        border: Border.all(color: Colors.amber.shade400),
+                                        color: Colors.white,
+                                        border: Border.all(color: AppColors.textDark, width: 1.2),
                                         borderRadius: BorderRadius.circular(6),
                                       ),
                                       child: Text(
@@ -607,7 +607,7 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
                               }).toList(),
                             ),
                           ),
-                        ),
+                        )),
                       ),
                     );
                   }

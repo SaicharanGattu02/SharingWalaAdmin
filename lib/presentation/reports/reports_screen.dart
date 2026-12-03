@@ -112,7 +112,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
                         final isSel = newStatus == st;
                         Color col = Colors.grey;
                         if (st == 'ACTIVE') col = Colors.red;
-                        if (st == 'INVESTIGATING') col = Colors.amber.shade800;
+                        if (st == 'INVESTIGATING') col = AppColors.warning;
                         if (st == 'POLICE_NOTIFIED') col = Colors.blue.shade700;
                         if (st == 'RESOLVED') col = Colors.green.shade700;
 
@@ -414,7 +414,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
                   'Under Investigation',
                   investigatingCount.toString(),
                   Icons.policy_rounded,
-                  Colors.amber.shade800,
+                  AppColors.warning,
                 ),
               ),
               const SizedBox(width: 16),
@@ -549,7 +549,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
   Widget _buildSosIncidentCard(AdminSosIncidentItem incident) {
     Color statusColor = Colors.grey;
     if (incident.status == 'ACTIVE') statusColor = Colors.red;
-    if (incident.status == 'INVESTIGATING') statusColor = Colors.amber.shade800;
+    if (incident.status == 'INVESTIGATING') statusColor = AppColors.warning;
     if (incident.status == 'POLICE_NOTIFIED') statusColor = Colors.blue.shade700;
     if (incident.status == 'RESOLVED') statusColor = Colors.green.shade700;
 
@@ -702,13 +702,13 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
               width: double.infinity,
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Colors.amber.shade50,
+                color: AppColors.warningBg,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.amber.shade200),
+                border: Border.all(color: AppColors.warning.withValues(alpha: 0.35)),
               ),
               child: Text(
                 'Admin Notes: ${incident.adminNotes}',
-                style: TextStyle(color: Colors.amber.shade900, fontSize: 12),
+                style: TextStyle(color: AppColors.textDark, fontSize: 12),
               ),
             ),
           ],

@@ -1,218 +1,397 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_text_styles.dart';
 
 class AdminSidebarItem {
   final String title;
   final IconData icon;
+  final IconData activeIcon;
   final String route;
-  final String? badge;
+
+  /// One line shown under the page title in the header.
+  final String description;
+  final bool danger;
 
   const AdminSidebarItem({
     required this.title,
     required this.icon,
+    required this.activeIcon,
     required this.route,
-    this.badge,
+    required this.description,
+    this.danger = false,
   });
 }
 
+class AdminSidebarSection {
+  final String label;
+  final List<AdminSidebarItem> items;
+  const AdminSidebarSection(this.label, this.items);
+}
+
+/// Dark navigation rail with grouped sections.
+///
+/// - The active page gets a soft highlight and an indigo marker, not a solid
+///   colour block.
+/// - Inside the mobile/tablet drawer, picking a page closes the drawer.
+/// - On desktop it can collapse to icons only ([isCollapsed] / [onToggleCollapse]).
 class AdminSidebar extends StatelessWidget {
   final String currentRoute;
   final bool isCollapsed;
   final VoidCallback? onToggleCollapse;
+
+  /// True when shown inside a Drawer.
+  final bool inDrawer;
 
   const AdminSidebar({
     super.key,
     required this.currentRoute,
     this.isCollapsed = false,
     this.onToggleCollapse,
+    this.inDrawer = false,
   });
 
-  static const List<AdminSidebarItem> mainItems = [
-    AdminSidebarItem(title: 'Dashboard', icon: Icons.dashboard_outlined, route: '/dashboard'),
-    AdminSidebarItem(title: 'Emergency SOS', icon: Icons.emergency_rounded, route: '/sos', badge: 'LIVE'),
-    AdminSidebarItem(title: 'Users', icon: Icons.people_outline, route: '/users'),
-    AdminSidebarItem(title: 'Driver Verification', icon: Icons.verified_user_outlined, route: '/drivers'),
-    AdminSidebarItem(title: 'Vehicles', icon: Icons.directions_car_outlined, route: '/vehicles'),
-    AdminSidebarItem(title: 'Rides & Trips', icon: Icons.alt_route_outlined, route: '/rides'),
-    AdminSidebarItem(title: 'Bookings', icon: Icons.confirmation_number_outlined, route: '/bookings'),
-    AdminSidebarItem(title: 'Stranger Section', icon: Icons.explore_outlined, route: '/stranger'),
-    AdminSidebarItem(title: 'Trust & Safety', icon: Icons.security_outlined, route: '/reports'),
-    AdminSidebarItem(title: 'Communities', icon: Icons.corporate_fare_outlined, route: '/communities'),
-    AdminSidebarItem(title: 'Pricing Rules', icon: Icons.price_change_outlined, route: '/pricing'),
-    AdminSidebarItem(title: 'Banners', icon: Icons.view_carousel_outlined, route: '/banners'),
-    AdminSidebarItem(title: 'Staff & Audit Logs', icon: Icons.manage_accounts_outlined, route: '/staff'),
+  static const List<AdminSidebarSection> sections = [
+    AdminSidebarSection('OVERVIEW', [
+      AdminSidebarItem(
+        title: 'Dashboard',
+        icon: Icons.space_dashboard_outlined,
+        activeIcon: Icons.space_dashboard_rounded,
+        route: '/dashboard',
+        description: 'Platform health at a glance',
+      ),
+      AdminSidebarItem(
+        title: 'Emergency SOS',
+        icon: Icons.emergency_outlined,
+        activeIcon: Icons.emergency_rounded,
+        route: '/sos',
+        description: 'Live safety incidents that need a response',
+        danger: true,
+      ),
+    ]),
+    AdminSidebarSection('PEOPLE', [
+      AdminSidebarItem(
+        title: 'Users',
+        icon: Icons.people_outline_rounded,
+        activeIcon: Icons.people_rounded,
+        route: '/users',
+        description: 'Search, review and manage member accounts',
+      ),
+      AdminSidebarItem(
+        title: 'Driver Verification',
+        icon: Icons.verified_user_outlined,
+        activeIcon: Icons.verified_user_rounded,
+        route: '/drivers',
+        description: 'Review licences and approve drivers',
+      ),
+      AdminSidebarItem(
+        title: 'Vehicles',
+        icon: Icons.directions_car_outlined,
+        activeIcon: Icons.directions_car_rounded,
+        route: '/vehicles',
+        description: 'Verify vehicles and insurance documents',
+      ),
+    ]),
+    AdminSidebarSection('OPERATIONS', [
+      AdminSidebarItem(
+        title: 'Rides & Trips',
+        icon: Icons.alt_route_outlined,
+        activeIcon: Icons.alt_route_rounded,
+        route: '/rides',
+        description: 'Every ride posted, with full details',
+      ),
+      AdminSidebarItem(
+        title: 'Bookings',
+        icon: Icons.confirmation_number_outlined,
+        activeIcon: Icons.confirmation_number_rounded,
+        route: '/bookings',
+        description: 'Seat requests and their status',
+      ),
+      AdminSidebarItem(
+        title: 'Communities',
+        icon: Icons.corporate_fare_outlined,
+        activeIcon: Icons.corporate_fare_rounded,
+        route: '/communities',
+        description: 'Office, campus and neighbourhood groups',
+      ),
+      AdminSidebarItem(
+        title: 'Stranger Section',
+        icon: Icons.explore_outlined,
+        activeIcon: Icons.explore_rounded,
+        route: '/stranger',
+        description: 'Trips, meetups, plans and reels',
+      ),
+    ]),
+    AdminSidebarSection('SAFETY', [
+      AdminSidebarItem(
+        title: 'Trust & Safety',
+        icon: Icons.shield_outlined,
+        activeIcon: Icons.shield_rounded,
+        route: '/reports',
+        description: 'User reports and app update controls',
+      ),
+    ]),
+    AdminSidebarSection('SETTINGS', [
+      AdminSidebarItem(
+        title: 'Pricing Rules',
+        icon: Icons.price_change_outlined,
+        activeIcon: Icons.price_change_rounded,
+        route: '/pricing',
+        description: 'Per-km rates and contribution caps',
+      ),
+      AdminSidebarItem(
+        title: 'Banners',
+        icon: Icons.view_carousel_outlined,
+        activeIcon: Icons.view_carousel_rounded,
+        route: '/banners',
+        description: 'Promotional banners shown in the app',
+      ),
+      AdminSidebarItem(
+        title: 'Staff & Audit Log',
+        icon: Icons.manage_accounts_outlined,
+        activeIcon: Icons.manage_accounts_rounded,
+        route: '/staff',
+        description: 'Admin accounts, roles and activity history',
+      ),
+    ]),
   ];
+
+  /// The item for a route (used by the header for its subtitle).
+  static AdminSidebarItem? itemFor(String route) {
+    for (final s in sections) {
+      for (final i in s.items) {
+        if (route.startsWith(i.route)) return i;
+      }
+    }
+    return null;
+  }
+
+  void _go(BuildContext context, AdminSidebarItem item, bool isActive) {
+    if (inDrawer) Navigator.of(context).maybePop();
+    if (!isActive) context.go(item.route);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: isCollapsed ? 80 : 260,
-      decoration: const BoxDecoration(
-        color: Color(0xFF0B132B), // Modern Deep Navy / Slate
-        border: Border(right: BorderSide(color: Color(0xFF1E293B))),
-      ),
-      child: Column(
-        children: [
-          // Logo & Branding
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: Color(0xFF1E293B))),
-            ),
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: Image.asset(
-                    'assets/images/app_logo.png',
-                    width: 38,
-                    height: 38,
-                    fit: BoxFit.contain,
-                    errorBuilder: (context, error, stackTrace) => Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(Icons.bolt, color: Color(0xFF0F172A), size: 20),
-                    ),
-                  ),
-                ),
-                if (!isCollapsed) ...[
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'SHARINGWALA',
-                          style: AppTextStyles.h3.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1,
-                          ),
-                        ),
-                        Text(
-                          'ADMIN CONSOLE',
-                          style: TextStyle(
-                            color: AppColors.primary,
-                            fontSize: 10,
+    final collapsed = isCollapsed && !inDrawer;
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+      width: collapsed ? 76 : 256,
+      color: AppColors.sidebarDark,
+      child: SafeArea(
+        right: false,
+        child: Column(
+          children: [
+            _brand(collapsed),
+            const Divider(height: 1, color: Color(0xFF1E293B)),
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.symmetric(vertical: 12, horizontal: collapsed ? 10 : 12),
+                children: [
+                  for (final section in sections) ...[
+                    if (!collapsed)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 14, 12, 6),
+                        child: Text(
+                          section.label,
+                          style: const TextStyle(
+                            color: Color(0xFF64748B),
+                            fontSize: 10.5,
                             fontWeight: FontWeight.w700,
-                            letterSpacing: 1.2,
+                            letterSpacing: 1.1,
                           ),
                         ),
-                      ],
-                    ),
-                  ),
+                      )
+                    else
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 8),
+                        child: Divider(height: 1, color: Color(0xFF1E293B)),
+                      ),
+                    for (final item in section.items)
+                      _NavTile(
+                        item: item,
+                        collapsed: collapsed,
+                        isActive: currentRoute.startsWith(item.route),
+                        onTap: () => _go(context, item, currentRoute.startsWith(item.route)),
+                      ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-
-          // Navigation Links
-          Expanded(
-            child: ListView.separated(
-              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-              itemCount: mainItems.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 4),
-              itemBuilder: (context, index) {
-                final item = mainItems[index];
-                final isActive = currentRoute.startsWith(item.route);
-
-                return Material(
-                  color: Colors.transparent,
+            if (onToggleCollapse != null && !inDrawer) ...[
+              const Divider(height: 1, color: Color(0xFF1E293B)),
+              Padding(
+                padding: const EdgeInsets.all(10),
+                child: Tooltip(
+                  message: collapsed ? 'Expand menu' : 'Collapse menu',
                   child: InkWell(
                     borderRadius: BorderRadius.circular(10),
-                    onTap: () {
-                      if (!isActive) {
-                        context.go(item.route);
-                      }
-                    },
+                    onTap: onToggleCollapse,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: isActive ? AppColors.primary : Colors.transparent,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
+                      height: 40,
+                      alignment: collapsed ? Alignment.center : Alignment.centerLeft,
+                      padding: EdgeInsets.symmetric(horizontal: collapsed ? 0 : 12),
                       child: Row(
+                        mainAxisSize: collapsed ? MainAxisSize.min : MainAxisSize.max,
                         children: [
                           Icon(
-                            item.icon,
+                            collapsed ? Icons.keyboard_double_arrow_right_rounded : Icons.keyboard_double_arrow_left_rounded,
+                            color: const Color(0xFF94A3B8),
                             size: 20,
-                            color: isActive
-                                ? const Color(0xFF0F172A)
-                                : (item.route == '/sos' ? Colors.redAccent : Colors.white70),
                           ),
-                          if (!isCollapsed) ...[
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Text(
-                                item.title,
-                                style: TextStyle(
-                                  color: isActive ? const Color(0xFF0F172A) : Colors.white70,
-                                  fontSize: 14,
-                                  fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                            if (item.badge != null)
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: Colors.red,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Text(
-                                  item.badge!,
-                                  style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
-                                ),
-                              ),
+                          if (!collapsed) ...[
+                            const SizedBox(width: 12),
+                            const Text('Collapse', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 13)),
                           ],
                         ],
                       ),
                     ),
                   ),
-                );
-              },
-            ),
-          ),
-
-          // Portal Version Footnote
-          if (!isCollapsed)
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1E293B),
-                  borderRadius: BorderRadius.circular(10),
                 ),
-                child: Row(
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _brand(bool collapsed) {
+    final logo = ClipRRect(
+      borderRadius: BorderRadius.circular(10),
+      child: Image.asset(
+        'assets/images/app_logo.png',
+        width: 36,
+        height: 36,
+        fit: BoxFit.contain,
+        errorBuilder: (context, error, stackTrace) => Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(color: AppColors.brand, borderRadius: BorderRadius.circular(10)),
+          child: const Icon(Icons.bolt_rounded, color: AppColors.textDark, size: 20),
+        ),
+      ),
+    );
+
+    return SizedBox(
+      height: 72,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: collapsed ? 0 : 20),
+        child: Row(
+          mainAxisAlignment: collapsed ? MainAxisAlignment.center : MainAxisAlignment.start,
+          children: [
+            logo,
+            if (!collapsed) ...[
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: AppColors.success,
-                        shape: BoxShape.circle,
-                      ),
+                    Text(
+                      'SharingWala',
+                      style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800),
                     ),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text(
-                        'API: v1.0.0 (Connected)',
-                        style: TextStyle(color: Colors.white60, fontSize: 11),
-                      ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Admin Console',
+                      style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5, fontWeight: FontWeight.w500),
                     ),
                   ],
                 ),
               ),
-            ),
-        ],
+            ],
+          ],
+        ),
       ),
     );
   }
 }
 
+class _NavTile extends StatefulWidget {
+  final AdminSidebarItem item;
+  final bool collapsed;
+  final bool isActive;
+  final VoidCallback onTap;
+
+  const _NavTile({required this.item, required this.collapsed, required this.isActive, required this.onTap});
+
+  @override
+  State<_NavTile> createState() => _NavTileState();
+}
+
+class _NavTileState extends State<_NavTile> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final item = widget.item;
+    final active = widget.isActive;
+    final fg = active
+        ? Colors.white
+        : (item.danger ? const Color(0xFFF87171) : (_hover ? Colors.white : const Color(0xFFCBD5E1)));
+
+    final tile = MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          margin: const EdgeInsets.symmetric(vertical: 2),
+          height: 42,
+          decoration: BoxDecoration(
+            color: active
+                ? AppColors.primary.withValues(alpha: 0.22)
+                : (_hover ? const Color(0xFF1E293B) : Colors.transparent),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(
+            children: [
+              // Active marker
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 120),
+                width: 3,
+                height: active ? 20 : 0,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF818CF8),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+              Expanded(
+                child: Row(
+                  mainAxisAlignment: widget.collapsed ? MainAxisAlignment.center : MainAxisAlignment.start,
+                  children: [
+                    if (!widget.collapsed) const SizedBox(width: 10),
+                    Icon(active ? item.activeIcon : item.icon, size: 20, color: fg),
+                    if (!widget.collapsed) ...[
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          item.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: fg,
+                            fontSize: 13.5,
+                            fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (!widget.collapsed) const SizedBox(width: 3),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    return widget.collapsed ? Tooltip(message: item.title, preferBelow: false, child: tile) : tile;
+  }
+}

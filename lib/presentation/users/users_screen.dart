@@ -8,6 +8,7 @@ import '../../core/theme/app_text_styles.dart';
 import '../../models/admin_models.dart';
 import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/list_toolbar.dart';
 import '../../widgets/pagination_bar.dart';
 import '../../widgets/responsive_layout.dart';
 import '../../widgets/status_badge.dart';
@@ -21,29 +22,46 @@ class UsersScreen extends StatefulWidget {
 }
 
 class _UsersScreenState extends State<UsersScreen> {
-  final _searchController = TextEditingController();
+  final _searchKey = GlobalKey<SearchFieldState>();
+  String _search = '';
   String _selectedRole = 'ALL';
   String _selectedStatus = 'ALL';
+
+  static const _roles = {'ALL': 'All', 'USER': 'Passengers', 'RIDER': 'Drivers'};
+  static const _statuses = {'ALL': 'All', 'ACTIVE': 'Active', 'SUSPENDED': 'Suspended', 'BLOCKED': 'Blocked'};
 
   @override
   void initState() {
     super.initState();
-    context.read<UsersCubit>().fetchUsers();
+    // Coming back to this page keeps the search and filters the admin had.
+    final cubit = context.read<UsersCubit>();
+    _search = cubit.search ?? '';
+    _selectedRole = cubit.role ?? 'ALL';
+    _selectedStatus = cubit.status ?? 'ALL';
+    _applyFilter();
   }
 
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
+  bool get _hasFilters => _search.isNotEmpty || _selectedRole != 'ALL' || _selectedStatus != 'ALL';
 
   void _applyFilter() {
     context.read<UsersCubit>().fetchUsers(
-          search: _searchController.text.trim(),
+          search: _search,
           role: _selectedRole == 'ALL' ? null : _selectedRole,
           status: _selectedStatus == 'ALL' ? null : _selectedStatus,
         );
   }
+
+  void _clearFilters() {
+    _searchKey.currentState?.clear();
+    setState(() {
+      _search = '';
+      _selectedRole = 'ALL';
+      _selectedStatus = 'ALL';
+    });
+    _applyFilter();
+  }
+
+  static String _statusLabel(String s) => _statuses[s] ?? s;
 
   Future<void> _launchUrl(String url) async {
     final uri = Uri.parse(url);
@@ -58,9 +76,13 @@ class _UsersScreenState extends State<UsersScreen> {
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (context) => ConfirmationDialog(
-        title: 'Change Account Status',
-        message: 'Are you sure you want to change ${user.displayName}\'s account status to $newStatus?',
-        confirmText: newStatus == 'ACTIVE' ? 'Activate' : 'Proceed',
+        title: newStatus == 'ACTIVE' ? 'Reactivate ${user.displayName}?' : '${_statusLabel(newStatus)} ${user.displayName}?',
+        message: newStatus == 'ACTIVE'
+            ? 'They will be able to sign in and use the app again.'
+            : newStatus == 'BLOCKED'
+                ? 'They will be signed out and blocked from the app until reactivated.'
+                : 'They will be signed out and unable to use the app until reactivated.',
+        confirmText: newStatus == 'ACTIVE' ? 'Reactivate' : _statusLabel(newStatus),
         confirmColor: newStatus == 'ACTIVE' ? AppColors.success : AppColors.error,
         requireReason: newStatus != 'ACTIVE',
         reasonHint: 'Reason for suspension or block...',
@@ -76,7 +98,9 @@ class _UsersScreenState extends State<UsersScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(success ? 'User status updated successfully to [$newStatus]' : 'Failed to update status'),
+            content: Text(success
+                ? '${user.displayName} is now ${_statusLabel(newStatus).toLowerCase()}.'
+                : 'Could not update the status. Please try again.'),
             backgroundColor: success ? AppColors.success : AppColors.error,
           ),
         );
@@ -105,76 +129,53 @@ class _UsersScreenState extends State<UsersScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Controls & Filter Bar
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Wrap(
-                  spacing: 16,
-                  runSpacing: 12,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    // Search Bar
-                    SizedBox(
-                      width: isMobile ? double.infinity : 280,
-                      child: TextField(
-                        controller: _searchController,
-                        onSubmitted: (_) => _applyFilter(),
-                        decoration: InputDecoration(
-                          hintText: 'Search name, phone, email...',
-                          prefixIcon: const Icon(Icons.search, size: 20),
-                          suffixIcon: IconButton(
-                            icon: const Icon(Icons.clear, size: 16),
-                            onPressed: () {
-                              _searchController.clear();
-                              _applyFilter();
-                            },
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // Role Filter
-                    DropdownButton<String>(
+            BlocBuilder<UsersCubit, UsersState>(
+              builder: (context, state) {
+                final total = state is UsersLoaded ? state.pageInfo.total : null;
+                final busy = state is UsersLoading || (state is UsersLoaded && state.refreshing);
+                return ListToolbar(
+                  title: 'Users',
+                  subtitle: total == null
+                      ? 'Everyone registered on SharingWala'
+                      : '$total user${total == 1 ? '' : 's'}${_hasFilters ? ' match your filters' : ''} • click a row for full details',
+                  search: SearchField(
+                    key: _searchKey,
+                    initialValue: _search,
+                    hintText: 'Search name, phone, email or username',
+                    onSearch: (q) {
+                      setState(() => _search = q);
+                      _applyFilter();
+                    },
+                  ),
+                  actions: [RefreshAction(busy: busy, onPressed: () => context.read<UsersCubit>().refresh())],
+                  filters: [
+                    FilterSelect<String>(
+                      label: 'Role',
+                      icon: Icons.badge_outlined,
                       value: _selectedRole,
-                      items: const [
-                        DropdownMenuItem(value: 'ALL', child: Text('All Roles')),
-                        DropdownMenuItem(value: 'USER', child: Text('Commuters / Passengers')),
-                        DropdownMenuItem(value: 'RIDER', child: Text('Drivers / Hosts')),
-                      ],
-                      onChanged: (val) {
-                        if (val != null) {
-                          setState(() => _selectedRole = val);
-                          _applyFilter();
-                        }
+                      defaultValue: 'ALL',
+                      options: _roles,
+                      onChanged: (v) {
+                        setState(() => _selectedRole = v);
+                        _applyFilter();
                       },
                     ),
-
-                    // Status Filter
-                    DropdownButton<String>(
+                    FilterSelect<String>(
+                      label: 'Status',
+                      icon: Icons.toggle_on_outlined,
                       value: _selectedStatus,
-                      items: const [
-                        DropdownMenuItem(value: 'ALL', child: Text('All Statuses')),
-                        DropdownMenuItem(value: 'ACTIVE', child: Text('Active')),
-                        DropdownMenuItem(value: 'SUSPENDED', child: Text('Suspended')),
-                        DropdownMenuItem(value: 'BLOCKED', child: Text('Blocked')),
-                      ],
-                      onChanged: (val) {
-                        if (val != null) {
-                          setState(() => _selectedStatus = val);
-                          _applyFilter();
-                        }
+                      defaultValue: 'ALL',
+                      options: _statuses,
+                      onChanged: (v) {
+                        setState(() => _selectedStatus = v);
+                        _applyFilter();
                       },
-                    ),
-
-                    ElevatedButton.icon(
-                      onPressed: _applyFilter,
-                      icon: const Icon(Icons.filter_list, size: 16),
-                      label: const Text('Filter'),
                     ),
                   ],
-                ),
-              ),
+                  showClear: _hasFilters,
+                  onClear: _clearFilters,
+                );
+              },
             ),
             const SizedBox(height: 16),
 
@@ -183,25 +184,44 @@ class _UsersScreenState extends State<UsersScreen> {
               child: BlocBuilder<UsersCubit, UsersState>(
                 builder: (context, state) {
                   if (state is UsersLoading) {
-                    return const Center(child: CircularProgressIndicator(color: AppColors.primary));
+                    return const Center(child: CircularProgressIndicator());
                   }
 
                   if (state is UsersError) {
                     return EmptyState(
-                      title: 'Error loading users',
+                      title: 'Couldn\'t load users',
                       message: state.message,
-                      onRetry: _applyFilter,
+                      icon: Icons.cloud_off_rounded,
+                      onRetry: () => context.read<UsersCubit>().refresh(),
                     );
                   }
 
                   if (state is UsersLoaded) {
                     final users = state.users;
                     if (users.isEmpty) {
-                      return EmptyState(
-                        title: 'No users found',
-                        message: 'Try adjusting your search criteria or role filters.',
-                        onRetry: () => context.read<UsersCubit>().refresh(),
-                      );
+                      return _hasFilters
+                          ? Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const EmptyState(
+                                    title: 'No matching users',
+                                    message: 'Nobody matches this search or filter. Check the spelling or try fewer filters.',
+                                    icon: Icons.person_search_outlined,
+                                  ),
+                                  OutlinedButton.icon(
+                                    onPressed: _clearFilters,
+                                    icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
+                                    label: const Text('Clear filters'),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : const EmptyState(
+                              title: 'No users yet',
+                              message: 'People appear here as soon as they sign up in the app.',
+                              icon: Icons.people_outline_rounded,
+                            );
                     }
 
                     if (isMobile) {
@@ -218,27 +238,30 @@ class _UsersScreenState extends State<UsersScreen> {
                     }
 
                     return RefreshIndicator(
-                      color: AppColors.primary,
                       onRefresh: () => context.read<UsersCubit>().refresh(),
                       child: Card(
+                      margin: EdgeInsets.zero,
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(12),
-                        child: SingleChildScrollView(
+                        child: AnimatedOpacity(
+                        duration: const Duration(milliseconds: 150),
+                        opacity: state.refreshing ? 0.55 : 1,
+                        child: LayoutBuilder(
+                        builder: (context, constraints) => SingleChildScrollView(
                           physics: const AlwaysScrollableScrollPhysics(),
                           child: SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           child: ConstrainedBox(
-                            constraints: BoxConstraints(minWidth: MediaQuery.of(context).size.width - 320),
+                            constraints: BoxConstraints(minWidth: constraints.maxWidth),
                             child: DataTable(
                               showCheckboxColumn: false,
-                              headingRowColor: WidgetStateProperty.all(AppColors.lightBg),
                               columns: const [
-                                DataColumn(label: Text('User')),
-                                DataColumn(label: Text('Phone')),
-                                DataColumn(label: Text('Role')),
-                                DataColumn(label: Text('Status')),
-                                DataColumn(label: Text('Gender')),
-                                DataColumn(label: Text('Actions')),
+                                DataColumn(label: Text('USER')),
+                                DataColumn(label: Text('PHONE')),
+                                DataColumn(label: Text('ROLE')),
+                                DataColumn(label: Text('STATUS')),
+                                DataColumn(label: Text('GENDER')),
+                                DataColumn(label: Text('')),
                               ],
                               rows: users.map((u) {
                                 return DataRow(
@@ -249,10 +272,10 @@ class _UsersScreenState extends State<UsersScreen> {
                                       children: [
                                         CircleAvatar(
                                           radius: 16,
-                                          backgroundColor: AppColors.primary.withValues(alpha: 0.2),
+                                          backgroundColor: AppColors.primarySoft,
                                           child: Text(
-                                            u.displayName.isNotEmpty ? u.displayName[0] : 'U',
-                                            style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                                            u.displayName.isNotEmpty ? u.displayName[0].toUpperCase() : 'U',
+                                            style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primaryDark),
                                           ),
                                         ),
                                         const SizedBox(width: 10),
@@ -270,37 +293,17 @@ class _UsersScreenState extends State<UsersScreen> {
                                   DataCell(Text(u.phone, style: AppTextStyles.body)),
                                   DataCell(StatusBadge(status: u.isDriver ? 'DRIVER' : 'COMMUTER')),
                                   DataCell(StatusBadge(status: u.status)),
-                                  DataCell(Text(u.gender, style: AppTextStyles.caption)),
+                                  DataCell(Text(_genderLabel(u.gender), style: AppTextStyles.caption)),
                                   DataCell(
                                     Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         IconButton(
-                                          icon: const Icon(Icons.remove_red_eye_outlined, color: AppColors.info),
-                                          tooltip: 'View Profile Details',
+                                          icon: const Icon(Icons.visibility_outlined, size: 20),
+                                          tooltip: 'View details',
                                           onPressed: () => _showUserDetailsDialog(u),
                                         ),
-                                        PopupMenuButton<String>(
-                                          icon: const Icon(Icons.more_vert, size: 18),
-                                          onSelected: (val) => _handleStatusChange(u, val),
-                                          itemBuilder: (context) => [
-                                            if (u.status != 'ACTIVE')
-                                              const PopupMenuItem(
-                                                value: 'ACTIVE',
-                                                child: Text('Reactivate Account'),
-                                              ),
-                                            if (u.status != 'SUSPENDED')
-                                              const PopupMenuItem(
-                                                value: 'SUSPENDED',
-                                                child: Text('Suspend Account'),
-                                              ),
-                                            if (u.status != 'BLOCKED')
-                                              const PopupMenuItem(
-                                                value: 'BLOCKED',
-                                                child: Text('Block Account'),
-                                              ),
-                                          ],
-                                        ),
+                                        _statusMenu(u),
                                       ],
                                     ),
                                   ),
@@ -308,6 +311,8 @@ class _UsersScreenState extends State<UsersScreen> {
                               }).toList(),
                             ),
                           ),
+                        ),
+                        ),
                         ),
                         ),
                       ),
@@ -340,6 +345,31 @@ class _UsersScreenState extends State<UsersScreen> {
     );
   }
 
+  static String _genderLabel(String g) => switch (g) {
+        'MALE' => 'Male',
+        'FEMALE' => 'Female',
+        'OTHER' => 'Other',
+        _ => 'Not specified',
+      };
+
+  /// Account actions for a user; only shows the changes that make sense.
+  Widget _statusMenu(AdminUserItem u) {
+    PopupMenuItem<String> item(String value, IconData icon, String text, Color color) => PopupMenuItem(
+          value: value,
+          child: Row(children: [Icon(icon, size: 18, color: color), const SizedBox(width: 10), Text(text)]),
+        );
+    return PopupMenuButton<String>(
+      tooltip: 'Account actions',
+      icon: const Icon(Icons.more_vert_rounded, size: 20),
+      onSelected: (val) => _handleStatusChange(u, val),
+      itemBuilder: (context) => [
+        if (u.status != 'ACTIVE') item('ACTIVE', Icons.check_circle_outline_rounded, 'Reactivate account', AppColors.success),
+        if (u.status != 'SUSPENDED') item('SUSPENDED', Icons.pause_circle_outline_rounded, 'Suspend account', AppColors.warning),
+        if (u.status != 'BLOCKED') item('BLOCKED', Icons.block_rounded, 'Block account', AppColors.error),
+      ],
+    );
+  }
+
   Widget _buildMobileUserCard(AdminUserItem user) {
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -353,10 +383,10 @@ class _UsersScreenState extends State<UsersScreen> {
             Row(
               children: [
                 CircleAvatar(
-                  backgroundColor: AppColors.primary.withValues(alpha: 0.2),
+                  backgroundColor: AppColors.primarySoft,
                   child: Text(
-                    user.displayName.isNotEmpty ? user.displayName[0] : 'U',
-                    style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                    user.displayName.isNotEmpty ? user.displayName[0].toUpperCase() : 'U',
+                    style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primaryDark),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -378,10 +408,11 @@ class _UsersScreenState extends State<UsersScreen> {
                 StatusBadge(status: user.isDriver ? 'DRIVER' : 'COMMUTER'),
                 const Spacer(),
                 OutlinedButton.icon(
-                  icon: const Icon(Icons.remove_red_eye_outlined, size: 14),
+                  icon: const Icon(Icons.visibility_outlined, size: 16),
                   label: const Text('Details'),
                   onPressed: () => _showUserDetailsDialog(user),
                 ),
+                _statusMenu(user),
               ],
             ),
           ],

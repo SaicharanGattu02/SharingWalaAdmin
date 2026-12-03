@@ -125,14 +125,14 @@ class PaginationBar extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: selected ? AppColors.primaryDark : AppColors.lightBorder),
+                      border: Border.all(color: selected ? AppColors.primary : AppColors.lightBorder),
                     ),
                     child: Text(
                       '$p',
                       style: TextStyle(
                         fontSize: 13,
-                        fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                        color: AppColors.textDark,
+                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                        color: selected ? Colors.white : AppColors.textDark,
                       ),
                     ),
                   ),

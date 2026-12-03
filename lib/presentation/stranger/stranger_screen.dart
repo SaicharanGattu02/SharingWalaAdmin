@@ -323,8 +323,8 @@ class _StrangerScreenState extends State<StrangerScreen> with SingleTickerProvid
                 children: [
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(color: Colors.amber.shade50, borderRadius: BorderRadius.circular(8)),
-                    child: Text(meetup.category, style: TextStyle(color: Colors.amber.shade900, fontWeight: FontWeight.w800, fontSize: 11)),
+                    decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(8)),
+                    child: Text(meetup.category, style: TextStyle(color: AppColors.primaryDark, fontWeight: FontWeight.w800, fontSize: 11)),
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -848,7 +848,7 @@ class _StrangerScreenState extends State<StrangerScreen> with SingleTickerProvid
                       TextFormField(
                         controller: thumbnailController,
                         decoration: InputDecoration(
-                          hintText: 'https://images.unsplash.com/... (auto-generated if empty)',
+                          hintText: 'https://... (optional)',
                           prefixIcon: const Icon(Icons.image_outlined, size: 20),
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                           filled: true,
@@ -899,7 +899,7 @@ class _StrangerScreenState extends State<StrangerScreen> with SingleTickerProvid
 
                                     final ok = await context.read<StrangerCubit>().createReel(payload);
 
-                                    if (mounted) {
+                                    if (mounted && dialogCtx.mounted) {
                                       Navigator.pop(dialogCtx);
                                       ScaffoldMessenger.of(context).showSnackBar(
                                         SnackBar(
@@ -978,11 +978,7 @@ class _StrangerScreenState extends State<StrangerScreen> with SingleTickerProvid
                     width: double.infinity,
                     padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
+                      color: AppColors.sidebarDark,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: const Color(0xFF334155)),
                     ),
@@ -1364,8 +1360,8 @@ class _StrangerScreenState extends State<StrangerScreen> with SingleTickerProvid
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(color: Colors.amber.shade50, borderRadius: BorderRadius.circular(6)),
-                          child: Text(m.category, style: TextStyle(color: Colors.amber.shade900, fontWeight: FontWeight.bold, fontSize: 11)),
+                          decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(6)),
+                          child: Text(m.category, style: TextStyle(color: AppColors.primaryDark, fontWeight: FontWeight.bold, fontSize: 11)),
                         ),
                         const Spacer(),
                         Container(
@@ -1570,9 +1566,14 @@ class _StrangerScreenState extends State<StrangerScreen> with SingleTickerProvid
                             fit: StackFit.expand,
                             children: [
                               Image.network(
-                                r.thumbnailUrl ?? 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=80',
+                                r.thumbnailUrl ?? '',
                                 fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) => Container(color: Colors.black87),
+                                errorBuilder: (context, error, stackTrace) => Container(
+                                  color: const Color(0xFF1E293B),
+                                  alignment: Alignment.topCenter,
+                                  padding: const EdgeInsets.only(top: 24),
+                                  child: const Icon(Icons.movie_outlined, color: Colors.white38, size: 32),
+                                ),
                               ),
                               Container(
                                 decoration: const BoxDecoration(

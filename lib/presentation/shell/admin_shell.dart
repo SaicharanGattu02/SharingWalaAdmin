@@ -19,6 +19,10 @@ class AdminShell extends StatefulWidget {
     required this.title,
   });
 
+  /// Desktop sidebar collapsed / expanded; kept for the whole session so it
+  /// doesn't reset on every page change.
+  static final ValueNotifier<bool> sidebarCollapsed = ValueNotifier(false);
+
   @override
   State<AdminShell> createState() => _AdminShellState();
 }
@@ -38,39 +42,41 @@ class _AdminShellState extends State<AdminShell> {
       },
       child: Scaffold(
         key: _scaffoldKey,
-      drawer: isDesktop
-          ? null
-          : Drawer(
-              child: AdminSidebar(
-                currentRoute: widget.currentRoute,
+        // Below desktop width the sidebar lives in a drawer opened from the
+        // header's menu button (phones *and* tablets).
+        drawer: isDesktop
+            ? null
+            : Drawer(
+                width: 272,
+                child: AdminSidebar(currentRoute: widget.currentRoute, inDrawer: true),
+              ),
+        body: Row(
+          children: [
+            if (isDesktop)
+              ValueListenableBuilder<bool>(
+                valueListenable: AdminShell.sidebarCollapsed,
+                builder: (context, collapsed, _) => AdminSidebar(
+                  currentRoute: widget.currentRoute,
+                  isCollapsed: collapsed,
+                  onToggleCollapse: () => AdminShell.sidebarCollapsed.value = !collapsed,
+                ),
+              ),
+            Expanded(
+              child: Column(
+                children: [
+                  AdminHeader(
+                    title: widget.title,
+                    currentRoute: widget.currentRoute,
+                    showMenuButton: !isDesktop,
+                    onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
+                  ),
+                  Expanded(child: widget.child),
+                ],
               ),
             ),
-      body: Row(
-        children: [
-          // Sidebar on Desktop
-          if (isDesktop)
-            AdminSidebar(
-              currentRoute: widget.currentRoute,
-            ),
-
-          // Main Screen Area with Sticky Header
-          Expanded(
-            child: Column(
-              children: [
-                AdminHeader(
-                  title: widget.title,
-                  onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
-                ),
-                Expanded(
-                  child: widget.child,
-                ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
-}
-
