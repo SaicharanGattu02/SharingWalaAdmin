@@ -199,7 +199,7 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
                         onPressed: saving ? null : _submit,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.primary,
-                          foregroundColor: AppColors.textDark,
+                          foregroundColor: Colors.white,
                           elevation: 0,
                           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -208,7 +208,7 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
                             ? const SizedBox(
                                 width: 18,
                                 height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.textDark),
+                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                               )
                             : const Text('Update password', style: TextStyle(fontWeight: FontWeight.w700)),
                       ),

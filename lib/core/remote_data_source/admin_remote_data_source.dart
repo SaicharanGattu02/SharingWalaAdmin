@@ -21,7 +21,7 @@ abstract class AdminRemoteDataSource {
   Future<bool> cancelRide(String rideId, String reason);
   Future<AdminPage<AdminReportItem>> getReports({String? status, int page = 1, int limit = 20});
   Future<bool> resolveReport(String reportId, String status, String adminNotes, {bool penalize = false, String penalty = 'NONE'});
-  Future<List<AdminCommunityItem>> getCommunities();
+  Future<AdminPage<AdminCommunityItem>> getCommunities({String? search, int page = 1, int limit = 20});
   Future<bool> createCommunity(Map<String, dynamic> data);
   Future<List<AdminPricingRuleItem>> getPricingRules();
   Future<bool> updatePricingRule(String id, Map<String, dynamic> data);
@@ -30,7 +30,7 @@ abstract class AdminRemoteDataSource {
   Future<bool> updateBanner(String id, Map<String, dynamic> data);
   Future<bool> deleteBanner(String id);
   Future<List<AdminStaffItem>> getStaff();
-  Future<List<AdminAuditLogItem>> getAuditLogs();
+  Future<AdminPage<AdminAuditLogItem>> getAuditLogs({int page = 1, int limit = 30});
 
   // Stranger Section
   Future<StrangerStats> getStrangerStats();
@@ -242,10 +242,12 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
   }
 
   @override
-  Future<List<AdminCommunityItem>> getCommunities() async {
-    final response = await dio.get(AdminEndpoints.communities);
-    final list = response.data['data']['communities'] as List<dynamic>? ?? [];
-    return list.map((e) => AdminCommunityItem.fromJson(e as Map<String, dynamic>)).toList();
+  Future<AdminPage<AdminCommunityItem>> getCommunities({String? search, int page = 1, int limit = 20}) async {
+    final query = <String, dynamic>{'page': page, 'limit': limit};
+    if (search != null && search.isNotEmpty) query['search'] = search;
+    final response = await dio.get(AdminEndpoints.communities, queryParameters: query);
+    return AdminPage.fromData(response.data['data'], 'communities', AdminCommunityItem.fromJson,
+        requestedPage: page, requestedLimit: limit);
   }
 
   @override
@@ -300,10 +302,10 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
   }
 
   @override
-  Future<List<AdminAuditLogItem>> getAuditLogs() async {
-    final response = await dio.get(AdminEndpoints.auditLogs);
-    final list = response.data['data']['logs'] as List<dynamic>? ?? [];
-    return list.map((e) => AdminAuditLogItem.fromJson(e as Map<String, dynamic>)).toList();
+  Future<AdminPage<AdminAuditLogItem>> getAuditLogs({int page = 1, int limit = 30}) async {
+    final response = await dio.get(AdminEndpoints.auditLogs, queryParameters: {'page': page, 'limit': limit});
+    return AdminPage.fromData(response.data['data'], 'logs', AdminAuditLogItem.fromJson,
+        requestedPage: page, requestedLimit: limit);
   }
 
   // ==============================================================================

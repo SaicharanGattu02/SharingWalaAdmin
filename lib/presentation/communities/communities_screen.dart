@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../bloc/communities/communities_cubit.dart';
@@ -7,6 +9,7 @@ import '../../core/theme/app_text_styles.dart';
 import '../../models/admin_models.dart';
 import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/pagination_bar.dart';
 import '../../widgets/responsive_layout.dart';
 import '../../widgets/status_badge.dart';
 import '../staff/widgets/form_error_box.dart';
@@ -22,18 +25,58 @@ class CommunitiesScreen extends StatefulWidget {
 class _CommunitiesScreenState extends State<CommunitiesScreen> {
   /// Communities currently being deleted (shows a spinner on that card).
   final _deleting = ValueNotifier<Set<String>>(<String>{});
+  final _searchController = TextEditingController();
+  Timer? _debounce;
 
   @override
   void initState() {
     super.initState();
-    context.read<CommunitiesCubit>().fetchCommunities();
+    final cubit = context.read<CommunitiesCubit>();
+    _searchController.text = cubit.search ?? '';
+    cubit.fetchCommunities(search: cubit.search);
   }
 
   @override
   void dispose() {
+    _debounce?.cancel();
+    _searchController.dispose();
     _deleting.dispose();
     super.dispose();
   }
+
+  void _search() {
+    _debounce?.cancel();
+    context.read<CommunitiesCubit>().fetchCommunities(search: _searchController.text);
+  }
+
+  void _onSearchChanged(String _) {
+    setState(() {}); // show / hide the clear button
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 450), _search);
+  }
+
+  Widget _searchField() => TextField(
+        controller: _searchController,
+        onChanged: _onSearchChanged,
+        onSubmitted: (_) => _search(),
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          isDense: true,
+          hintText: 'Search communities',
+          prefixIcon: const Icon(Icons.search, size: 20),
+          suffixIcon: _searchController.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Clear search',
+                  icon: const Icon(Icons.close, size: 16),
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() {});
+                    _search();
+                  },
+                ),
+        ),
+      );
 
   Future<void> _openForm({AdminCommunityItem? community}) async {
     final message = await CommunityFormDialog.show(context, community: community);
@@ -85,6 +128,10 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
                     ],
                   ),
                 ),
+                if (!isMobile) ...[
+                  SizedBox(width: 280, child: _searchField()),
+                  const SizedBox(width: 12),
+                ],
                 ElevatedButton.icon(
                   onPressed: () => _openForm(),
                   icon: const Icon(Icons.add, size: 18),
@@ -92,6 +139,10 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
                 ),
               ],
             ),
+            if (isMobile) ...[
+              const SizedBox(height: 12),
+              _searchField(),
+            ],
             const SizedBox(height: 16),
             Expanded(
               child: BlocBuilder<CommunitiesCubit, CommunitiesState>(
@@ -104,7 +155,7 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
                     return EmptyState(
                       title: 'Could not load communities',
                       message: state.message,
-                      onRetry: () => context.read<CommunitiesCubit>().fetchCommunities(),
+                      onRetry: () => context.read<CommunitiesCubit>().refresh(),
                     );
                   }
 
@@ -112,16 +163,22 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
                     final list = state.communities;
                     return RefreshIndicator(
                       color: AppColors.primary,
-                      onRefresh: () => context.read<CommunitiesCubit>().fetchCommunities(),
+                      onRefresh: () => context.read<CommunitiesCubit>().refresh(),
                       child: list.isEmpty
                           ? ListView(
                               physics: const AlwaysScrollableScrollPhysics(),
-                              children: const [
-                                EmptyState(
-                                  title: 'No communities yet',
-                                  message: 'Tap “New community” to create the first office, campus or neighbourhood group.',
-                                  icon: Icons.corporate_fare_outlined,
-                                ),
+                              children: [
+                                (_searchController.text.trim().isNotEmpty)
+                                    ? const EmptyState(
+                                        title: 'No matching communities',
+                                        message: 'No community matches this search. Try a different name.',
+                                        icon: Icons.search_off_rounded,
+                                      )
+                                    : const EmptyState(
+                                        title: 'No communities yet',
+                                        message: 'Tap “New community” to create the first office, campus or neighbourhood group.',
+                                        icon: Icons.corporate_fare_outlined,
+                                      ),
                               ],
                             )
                           : ValueListenableBuilder<Set<String>>(
@@ -145,6 +202,21 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
                   return const SizedBox.shrink();
                 },
               ),
+            ),
+            BlocBuilder<CommunitiesCubit, CommunitiesState>(
+              builder: (context, state) {
+                if (state is! CommunitiesLoaded) return const SizedBox.shrink();
+                final cubit = context.read<CommunitiesCubit>();
+                return PagedFooter(
+                  info: state.pageInfo,
+                  refreshing: state.refreshing,
+                  error: state.refreshError,
+                  itemLabel: 'communities',
+                  onPageChanged: cubit.goToPage,
+                  onLimitChanged: cubit.setPageSize,
+                  onRetry: cubit.refresh,
+                );
+              },
             ),
           ],
         ),

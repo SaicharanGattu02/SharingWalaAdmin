@@ -167,7 +167,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                               child: ChoiceChip(
                                 label: Text(e.value),
                                 selected: isSel,
-                                selectedColor: AppColors.primary,
+                                selectedColor: AppColors.primarySoft,
                                 labelStyle: TextStyle(
                                   fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
                                   color: AppColors.textDark,
@@ -513,7 +513,7 @@ class _BookingDetailsDialogState extends State<_BookingDetailsDialog> {
                     return ChoiceChip(
                       label: Text(_BookingsScreenState._label(s)),
                       selected: isSel,
-                      selectedColor: AppColors.primary,
+                      selectedColor: AppColors.primarySoft,
                       labelStyle: TextStyle(
                         fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
                         color: AppColors.textDark,

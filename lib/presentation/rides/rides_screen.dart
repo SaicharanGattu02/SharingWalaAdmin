@@ -234,7 +234,7 @@ class _RidesScreenState extends State<RidesScreen> {
                         label: Text(f.$2),
                         selected: selected,
                         showCheckmark: false,
-                        selectedColor: AppColors.primary,
+                        selectedColor: AppColors.primarySoft,
                         backgroundColor: Colors.white,
                         side: BorderSide(color: selected ? AppColors.primaryDark : AppColors.lightBorder),
                         labelStyle: TextStyle(

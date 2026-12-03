@@ -151,7 +151,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
                         ElevatedButton(
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.primary,
-                            foregroundColor: const Color(0xFF0F172A),
+                            foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                           ),
@@ -744,7 +744,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
                 label: const Text('Dispatch / Update Status'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
-                  foregroundColor: const Color(0xFF0F172A),
+                  foregroundColor: Colors.white,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 ),
@@ -852,7 +852,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
                         ? ElevatedButton(
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppColors.primary,
-                              foregroundColor: const Color(0xFF0F172A),
+                              foregroundColor: Colors.white,
                             ),
                             onPressed: () => _resolveTicket(item),
                             child: const Text('Resolve & Action'),

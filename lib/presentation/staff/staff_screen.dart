@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:intl/intl.dart';
 import '../../bloc/staff/staff_cubit.dart';
 import '../../bloc/staff/staff_state.dart';
 import '../../core/theme/app_colors.dart';
@@ -7,6 +8,7 @@ import '../../core/theme/app_text_styles.dart';
 import '../../models/admin_models.dart';
 import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/pagination_bar.dart';
 import '../../widgets/responsive_layout.dart';
 import '../../widgets/status_badge.dart';
 import 'widgets/form_error_box.dart';
@@ -83,7 +85,7 @@ class _StaffScreenState extends State<StaffScreen> with SingleTickerProviderStat
                         _buildStaffList(state.staff, isMobile),
 
                         // Tab 2: Audit Logs Trail
-                        _buildAuditLogsList(state.auditLogs, isMobile),
+                        _buildAuditLogsList(state, isMobile),
                       ],
                     );
                   }
@@ -259,31 +261,84 @@ class _StaffScreenState extends State<StaffScreen> with SingleTickerProviderStat
     );
   }
 
-  Widget _buildAuditLogsList(List<AdminAuditLogItem> logs, bool isMobile) {
+  Widget _buildAuditLogsList(StaffLoaded state, bool isMobile) {
+    final cubit = context.read<StaffCubit>();
+    final logs = state.auditLogs;
+
+    final footer = PagedFooter(
+      info: state.logsPage,
+      refreshing: state.logsRefreshing,
+      error: state.logsError,
+      itemLabel: 'log entries',
+      onPageChanged: cubit.goToLogsPage,
+      onLimitChanged: cubit.setLogsPageSize,
+      onRetry: cubit.refreshLogs,
+    );
+
     if (logs.isEmpty) {
-      return const EmptyState(title: 'No audit logs recorded', message: 'Activity logs will appear as admin actions occur.');
+      return Column(
+        children: [
+          const Expanded(
+            child: EmptyState(
+              title: 'No audit logs recorded',
+              message: 'Activity logs will appear as admin actions occur.',
+              icon: Icons.history_toggle_off_rounded,
+            ),
+          ),
+          footer,
+        ],
+      );
     }
 
-    return Card(
-      child: RefreshIndicator(
-        color: AppColors.primary,
-        onRefresh: () => context.read<StaffCubit>().fetchStaffAndLogs(),
-        child: ListView.separated(
-        physics: const AlwaysScrollableScrollPhysics(),
-        itemCount: logs.length,
-        separatorBuilder: (_, _) => const Divider(height: 1),
-        itemBuilder: (context, i) {
-          final l = logs[i];
-          return ListTile(
-            leading: const Icon(Icons.history, color: AppColors.primary),
-            title: Text(l.action, style: AppTextStyles.bodyBold),
-            subtitle: Text('Admin: ${l.adminName} | Target: ${l.entityType} #${l.entityId} | IP: ${l.ipAddress ?? "127.0.0.1"}', style: AppTextStyles.caption),
-            trailing: Text(l.createdAt.replaceFirst('T', ' ').split('.').first, style: AppTextStyles.caption),
-          );
-        },
-      ),
-      ),
+    return Column(
+      children: [
+        Expanded(
+          child: Card(
+            margin: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: RefreshIndicator(
+              color: AppColors.primary,
+              onRefresh: cubit.refreshLogs,
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 150),
+                opacity: state.logsRefreshing ? 0.5 : 1,
+                child: ListView.separated(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  itemCount: logs.length,
+                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  itemBuilder: (context, i) {
+                    final l = logs[i];
+                    return ListTile(
+                      leading: const Icon(Icons.history, color: AppColors.primaryDark),
+                      title: Text(_prettyAction(l.action), style: AppTextStyles.bodyBold),
+                      subtitle: Text(
+                        'By ${l.adminName} • ${_prettyAction(l.entityType)} #${l.entityId}${l.ipAddress != null && l.ipAddress!.isNotEmpty ? ' • IP ${l.ipAddress}' : ''}',
+                        style: AppTextStyles.caption,
+                      ),
+                      trailing: Text(_formatLogTime(l.createdAt), style: AppTextStyles.caption),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+        footer,
+      ],
     );
+  }
+
+  /// "RIDE_CANCELLED_BY_ADMIN" -> "Ride cancelled by admin".
+  static String _prettyAction(String raw) {
+    if (raw.isEmpty) return '—';
+    final words = raw.replaceAll('_', ' ').toLowerCase();
+    return words[0].toUpperCase() + words.substring(1);
+  }
+
+  static String _formatLogTime(String iso) {
+    final dt = DateTime.tryParse(iso);
+    if (dt == null) return iso.replaceFirst('T', ' ').split('.').first;
+    return DateFormat('d MMM yyyy, h:mm a').format(dt.toLocal());
   }
 }
 
