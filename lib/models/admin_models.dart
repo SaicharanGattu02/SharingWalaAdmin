@@ -1005,4 +1005,107 @@ class AppUpdateConfigModel {
       };
 }
 
+class AdminBikerStats {
+  final int totalTrips;
+  final int activeTrips;
+  final int confirmedRiders;
+  final int pendingRequests;
+
+  const AdminBikerStats({
+    this.totalTrips = 0,
+    this.activeTrips = 0,
+    this.confirmedRiders = 0,
+    this.pendingRequests = 0,
+  });
+
+  factory AdminBikerStats.fromJson(Map<String, dynamic> json) {
+    return AdminBikerStats(
+      totalTrips: _toInt(json['totalTrips'], 0),
+      activeTrips: _toInt(json['activeTrips'], 0),
+      confirmedRiders: _toInt(json['confirmedRiders'], 0),
+      pendingRequests: _toInt(json['pendingRequests'], 0),
+    );
+  }
+}
+
+class AdminBikerTripItem {
+  final String id;
+  final String title;
+  final String description;
+  final String? coverImageUrl;
+  final String status;
+  final String startDate;
+  final String endDate;
+  final String startTime;
+  final String startLocationName;
+  final String endLocationName;
+  final int minRiders;
+  final int maxRiders;
+  final int currentRiders;
+  final int durationDays;
+  final String organizerName;
+  final String? organizerAvatar;
+  final String? organizerPhone;
+  final int minEngineCc;
+  final bool helmetMandatory;
+  final String tripStyle;
+  final String ridingPace;
+  final int pendingRequestsCount;
+  final int acceptedRidersCount;
+
+  const AdminBikerTripItem({
+    required this.id,
+    required this.title,
+    this.description = '',
+    this.coverImageUrl,
+    required this.status,
+    required this.startDate,
+    required this.endDate,
+    this.startTime = '06:00 AM',
+    required this.startLocationName,
+    required this.endLocationName,
+    this.minRiders = 2,
+    this.maxRiders = 10,
+    this.currentRiders = 1,
+    this.durationDays = 1,
+    required this.organizerName,
+    this.organizerAvatar,
+    this.organizerPhone,
+    this.minEngineCc = 150,
+    this.helmetMandatory = true,
+    this.tripStyle = 'ADVENTURE',
+    this.ridingPace = 'MODERATE',
+    this.pendingRequestsCount = 0,
+    this.acceptedRidersCount = 1,
+  });
+
+  factory AdminBikerTripItem.fromJson(Map<String, dynamic> json) {
+    return AdminBikerTripItem(
+      id: json['id']?.toString() ?? '',
+      title: json['title']?.toString() ?? 'Bike Trip',
+      description: json['description']?.toString() ?? '',
+      coverImageUrl: json['coverImageUrl']?.toString(),
+      status: json['status']?.toString() ?? 'PUBLISHED',
+      startDate: json['startDate']?.toString() ?? '',
+      endDate: json['endDate']?.toString() ?? '',
+      startTime: json['startTime']?.toString() ?? '06:00 AM',
+      startLocationName: json['startLocationName']?.toString() ?? '',
+      endLocationName: json['endLocationName']?.toString() ?? '',
+      minRiders: _toInt(json['minRiders'], 2),
+      maxRiders: _toInt(json['maxRiders'], 10),
+      currentRiders: _toInt(json['currentRiders'], 1),
+      durationDays: _toInt(json['durationDays'], 1),
+      organizerName: json['organizerName']?.toString() ?? 'Biker',
+      organizerAvatar: json['organizerAvatar']?.toString(),
+      organizerPhone: json['organizerPhone']?.toString(),
+      minEngineCc: _toInt(json['minEngineCc'], 150),
+      helmetMandatory: json['helmetMandatory'] != false,
+      tripStyle: json['tripStyle']?.toString() ?? 'ADVENTURE',
+      ridingPace: json['ridingPace']?.toString() ?? 'MODERATE',
+      pendingRequestsCount: _toInt(json['pendingRequestsCount'], 0),
+      acceptedRidersCount: _toInt(json['acceptedRidersCount'], 1),
+    );
+  }
+}
+
 

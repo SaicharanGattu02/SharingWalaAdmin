@@ -76,6 +76,12 @@ class AdminEndpoints {
   static const String strangerReels = '$baseUrl/stranger/reels';
   static String strangerReelDetails(String id) => '$baseUrl/stranger/reels/$id';
 
+  // Bikers Club (Bike Trips & Moderation)
+  static const String bikerStats = '$baseUrl/bikers/stats';
+  static const String bikerTrips = '$baseUrl/bikers/trips';
+  static String bikerTripDetails(String id) => '$baseUrl/bikers/trips/$id';
+  static String bikerTripStatus(String id) => '$baseUrl/bikers/trips/$id/status';
+
   // Emergency SOS Monitoring
   static const String sos = '$baseUrl/sos';
   static String sosDetails(String id) => '$baseUrl/sos/$id';

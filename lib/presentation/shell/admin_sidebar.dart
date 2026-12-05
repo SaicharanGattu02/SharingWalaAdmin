@@ -120,6 +120,13 @@ class AdminSidebar extends StatelessWidget {
         route: '/stranger',
         description: 'Trips, meetups, plans and reels',
       ),
+      AdminSidebarItem(
+        title: 'Bikers Club',
+        icon: Icons.two_wheeler_outlined,
+        activeIcon: Icons.two_wheeler_rounded,
+        route: '/bikers',
+        description: 'Group bike trips, gear rules and rider moderation',
+      ),
     ]),
     AdminSidebarSection('SAFETY', [
       AdminSidebarItem(

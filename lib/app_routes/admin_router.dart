@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import '../presentation/auth/admin_login_screen.dart';
 import '../presentation/banners/banners_screen.dart';
+import '../presentation/bikers/bikers_admin_screen.dart';
 import '../presentation/bookings/bookings_screen.dart';
 import '../presentation/communities/communities_screen.dart';
 import '../presentation/dashboard/dashboard_screen.dart';
@@ -58,6 +59,8 @@ class AdminRouter {
             title = 'Bookings';
           } else if (loc.startsWith('/stranger')) {
             title = 'Stranger Section (Trips, Meetups, Plans & Reels)';
+          } else if (loc.startsWith('/bikers')) {
+            title = 'Bikers Club (Group Bike Trips)';
           } else if (loc.startsWith('/reports')) {
             title = 'Trust & Safety Reports';
           } else if (loc.startsWith('/communities')) {
@@ -108,6 +111,10 @@ class AdminRouter {
           GoRoute(
             path: '/stranger',
             builder: (context, state) => const StrangerScreen(),
+          ),
+          GoRoute(
+            path: '/bikers',
+            builder: (context, state) => const BikersAdminScreen(),
           ),
           GoRoute(
             path: '/reports',

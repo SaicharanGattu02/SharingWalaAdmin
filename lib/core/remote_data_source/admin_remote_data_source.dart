@@ -82,6 +82,12 @@ abstract class AdminRemoteDataSource {
   // Pricing
   Future<ActionResult> createPricingRule(Map<String, dynamic> data);
   Future<ActionResult> deletePricingRule(String id);
+
+  // Bikers Club
+  Future<AdminBikerStats> getBikerStats();
+  Future<List<AdminBikerTripItem>> getBikerTrips({String? search, String? status});
+  Future<ActionResult> updateBikerTripStatus(String id, String status, {String? reason});
+  Future<ActionResult> deleteBikerTrip(String id);
 }
 
 class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
@@ -548,5 +554,42 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
   @override
   Future<ActionResult> deletePricingRule(String id) =>
       _act(() => dio.delete(AdminEndpoints.pricingRuleDetails(id)), 'Pricing rule deleted');
+
+  @override
+  Future<AdminBikerStats> getBikerStats() async {
+    final res = await dio.get(AdminEndpoints.bikerStats);
+    return AdminBikerStats.fromJson(
+      Map<String, dynamic>.from(res.data['data'] as Map? ?? {}),
+    );
+  }
+
+  @override
+  Future<List<AdminBikerTripItem>> getBikerTrips({String? search, String? status}) async {
+    final query = <String, dynamic>{};
+    if (search != null && search.trim().isNotEmpty) query['search'] = search.trim();
+    if (status != null && status.trim().isNotEmpty && status != 'ALL') {
+      query['status'] = status.trim();
+    }
+    final res = await dio.get(AdminEndpoints.bikerTrips, queryParameters: query);
+    final list = res.data['data'] as List? ?? [];
+    return list
+        .whereType<Map>()
+        .map((e) => AdminBikerTripItem.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
+  @override
+  Future<ActionResult> updateBikerTripStatus(String id, String status, {String? reason}) =>
+      _act(
+        () => dio.patch(AdminEndpoints.bikerTripStatus(id), data: {
+          'status': status,
+          if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+        }),
+        'Bike trip status updated',
+      );
+
+  @override
+  Future<ActionResult> deleteBikerTrip(String id) =>
+      _act(() => dio.delete(AdminEndpoints.bikerTripDetails(id)), 'Bike trip removed');
 }
 
