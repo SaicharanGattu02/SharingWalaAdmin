@@ -25,6 +25,11 @@ class AdminEndpoints {
   static String verifyDriver(String id) => '$baseUrl/drivers/$id/verify';
   static String verifyDriverDoc(String id) => '$baseUrl/driver-documents/$id/verify';
 
+  // Parking KYC
+  static const String parkingKyc = '$baseUrl/parking-kyc';
+  static String parkingKycDetails(String id) => '$baseUrl/parking-kyc/$id';
+  static String verifyParkingKyc(String id) => '$baseUrl/parking-kyc/$id/verify';
+
   // Vehicles
   static const String vehicles = '$baseUrl/vehicles';
   static String vehicleDetails(String id) => '$baseUrl/vehicles/$id';

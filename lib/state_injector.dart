@@ -15,6 +15,8 @@ import 'bloc/dashboard/dashboard_insights_cubit.dart';
 import 'bloc/dashboard/dashboard_repo.dart';
 import 'bloc/drivers/drivers_cubit.dart';
 import 'bloc/drivers/drivers_repo.dart';
+import 'bloc/parking_kyc/parking_kyc_cubit.dart';
+import 'bloc/parking_kyc/parking_kyc_repo.dart';
 import 'bloc/pricing/pricing_cubit.dart';
 import 'bloc/pricing/pricing_repo.dart';
 import 'bloc/reports/reports_cubit.dart';
@@ -46,6 +48,7 @@ class StateInjector extends StatelessWidget {
         RepositoryProvider(create: (_) => DashboardRepo(remoteDataSource: remoteDataSource)),
         RepositoryProvider(create: (_) => UsersRepo(remoteDataSource: remoteDataSource)),
         RepositoryProvider(create: (_) => DriversRepo(remoteDataSource: remoteDataSource)),
+        RepositoryProvider(create: (_) => ParkingKycRepo(remoteDataSource: remoteDataSource)),
         RepositoryProvider(create: (_) => VehiclesRepo(remoteDataSource: remoteDataSource)),
         RepositoryProvider(create: (_) => RidesRepo(remoteDataSource: remoteDataSource)),
         RepositoryProvider(create: (_) => BookingsRepo(remoteDataSource: remoteDataSource)),
@@ -64,6 +67,7 @@ class StateInjector extends StatelessWidget {
           BlocProvider(create: (ctx) => DashboardInsightsCubit(repo: ctx.read<DashboardRepo>())),
           BlocProvider(create: (ctx) => UsersCubit(repo: ctx.read<UsersRepo>())),
           BlocProvider(create: (ctx) => DriversCubit(repo: ctx.read<DriversRepo>())),
+          BlocProvider(create: (ctx) => ParkingKycCubit(repo: ctx.read<ParkingKycRepo>())),
           BlocProvider(create: (ctx) => VehiclesCubit(repo: ctx.read<VehiclesRepo>())),
           BlocProvider(create: (ctx) => RidesCubit(repo: ctx.read<RidesRepo>())),
           BlocProvider(create: (ctx) => BookingsCubit(repo: ctx.read<BookingsRepo>())),

@@ -290,6 +290,63 @@ class AdminDriverItem {
   }
 }
 
+class AdminParkingKycItem {
+  final String id;
+  final String userId;
+  final String userName;
+  final String userUsername;
+  final String userPhone;
+  final String? userEmail;
+  final String? userAvatarUrl;
+  final String aadhaarNumber;
+  final String aadhaarPhotoUrl;
+  final String selfieUrl;
+  final bool phoneVerified;
+  final String status;
+  final String? rejectedReason;
+  final String? verifiedAt;
+  final String? createdAt;
+
+  AdminParkingKycItem({
+    required this.id,
+    required this.userId,
+    required this.userName,
+    required this.userUsername,
+    required this.userPhone,
+    this.userEmail,
+    this.userAvatarUrl,
+    required this.aadhaarNumber,
+    required this.aadhaarPhotoUrl,
+    required this.selfieUrl,
+    required this.phoneVerified,
+    required this.status,
+    this.rejectedReason,
+    this.verifiedAt,
+    this.createdAt,
+  });
+
+  factory AdminParkingKycItem.fromJson(Map<String, dynamic> json) {
+    final user = json['user'] as Map<String, dynamic>? ?? {};
+    return AdminParkingKycItem(
+      id: json['id']?.toString() ?? '',
+      userId: json['userId']?.toString() ?? user['id']?.toString() ?? '',
+      userName: user['displayName']?.toString() ?? 'User',
+      userUsername: user['username']?.toString() ?? '',
+      userPhone: (json['phone'] ?? user['phone'])?.toString() ?? '',
+      userEmail: user['email']?.toString(),
+      userAvatarUrl: user['avatarUrl']?.toString(),
+      aadhaarNumber: json['aadhaarNumber']?.toString() ?? '',
+      aadhaarPhotoUrl: json['aadhaarPhotoUrl']?.toString() ?? '',
+      selfieUrl: json['selfieUrl']?.toString() ?? '',
+      phoneVerified: json['phoneVerified'] == true,
+      status: json['status']?.toString() ?? 'PENDING',
+      rejectedReason: json['rejectedReason']?.toString(),
+      verifiedAt: json['verifiedAt']?.toString(),
+      createdAt: (json['updatedAt'] ?? json['createdAt'])?.toString(),
+    );
+  }
+}
+
 // ==============================================================================
 // 5. ADMIN VEHICLE MODEL
 // ==============================================================================

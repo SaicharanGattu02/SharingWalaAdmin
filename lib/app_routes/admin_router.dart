@@ -6,6 +6,7 @@ import '../presentation/bookings/bookings_screen.dart';
 import '../presentation/communities/communities_screen.dart';
 import '../presentation/dashboard/dashboard_screen.dart';
 import '../presentation/drivers/drivers_screen.dart';
+import '../presentation/parking_kyc/parking_kyc_screen.dart';
 import '../presentation/pricing/pricing_screen.dart';
 import '../presentation/reports/reports_screen.dart';
 import '../presentation/rides/rides_screen.dart';
@@ -51,6 +52,8 @@ class AdminRouter {
             title = 'Users Directory';
           } else if (loc.startsWith('/drivers')) {
             title = 'Driver Verification';
+          } else if (loc.startsWith('/parking-kyc')) {
+            title = 'Parking KYC Verification';
           } else if (loc.startsWith('/vehicles')) {
             title = 'Vehicles Compliance';
           } else if (loc.startsWith('/rides')) {
@@ -95,6 +98,10 @@ class AdminRouter {
           GoRoute(
             path: '/drivers',
             builder: (context, state) => const DriversScreen(),
+          ),
+          GoRoute(
+            path: '/parking-kyc',
+            builder: (context, state) => const ParkingKycScreen(),
           ),
           GoRoute(
             path: '/vehicles',

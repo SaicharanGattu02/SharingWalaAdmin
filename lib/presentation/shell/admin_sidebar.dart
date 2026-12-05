@@ -84,6 +84,13 @@ class AdminSidebar extends StatelessWidget {
         description: 'Review licences and approve drivers',
       ),
       AdminSidebarItem(
+        title: 'Parking KYC',
+        icon: Icons.badge_outlined,
+        activeIcon: Icons.badge_rounded,
+        route: '/parking-kyc',
+        description: 'Verify Aadhaar photo, selfie & phone for parking',
+      ),
+      AdminSidebarItem(
         title: 'Vehicles',
         icon: Icons.directions_car_outlined,
         activeIcon: Icons.directions_car_rounded,

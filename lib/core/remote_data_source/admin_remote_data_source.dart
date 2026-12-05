@@ -14,6 +14,8 @@ abstract class AdminRemoteDataSource {
   Future<bool> updateUserStatus(String userId, String status, {String? reason});
   Future<AdminPage<AdminDriverItem>> getDrivers({String? status, String? search, int page = 1, int limit = 20});
   Future<bool> verifyDriver(String driverId, String status, {String? reason});
+  Future<AdminPage<AdminParkingKycItem>> getParkingKycs({String? status, String? search, int page = 1, int limit = 20});
+  Future<bool> verifyParkingKyc(String kycId, String status, {String? reason});
   Future<AdminPage<AdminVehicleItem>> getVehicles({String? status, String? vehicleType, int page = 1, int limit = 20});
   Future<bool> verifyVehicle(String vehicleId, String status, {String? reason});
   Future<AdminPage<AdminRideItem>> getRides({String? status, String? search, int page = 1, int limit = 20});
@@ -165,6 +167,31 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
   Future<bool> verifyDriver(String driverId, String status, {String? reason}) async {
     final response = await dio.patch(
       AdminEndpoints.verifyDriver(driverId),
+      data: {'status': status, if (reason != null) 'rejectionReason': reason},
+    );
+    return response.statusCode == 200;
+  }
+
+  @override
+  Future<AdminPage<AdminParkingKycItem>> getParkingKycs({String? status, String? search, int page = 1, int limit = 20}) async {
+    final query = <String, dynamic>{'page': page, 'limit': limit};
+    if (status != null && status.isNotEmpty) query['status'] = status;
+    if (search != null && search.isNotEmpty) query['search'] = search;
+
+    final response = await dio.get(AdminEndpoints.parkingKyc, queryParameters: query);
+    return AdminPage.fromData(
+      response.data['data'],
+      'kycs',
+      AdminParkingKycItem.fromJson,
+      requestedPage: page,
+      requestedLimit: limit,
+    );
+  }
+
+  @override
+  Future<bool> verifyParkingKyc(String kycId, String status, {String? reason}) async {
+    final response = await dio.patch(
+      AdminEndpoints.verifyParkingKyc(kycId),
       data: {'status': status, if (reason != null) 'rejectionReason': reason},
     );
     return response.statusCode == 200;
