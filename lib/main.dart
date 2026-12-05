@@ -7,6 +7,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const SharingwalaAdminApp());
 }
+
 class SharingwalaAdminApp extends StatelessWidget {
   const SharingwalaAdminApp({super.key});
   @override
