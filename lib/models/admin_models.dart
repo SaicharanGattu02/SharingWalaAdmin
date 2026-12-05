@@ -1,3 +1,22 @@
+import '../core/api_config/admin_endpoints.dart';
+
+String resolveAdminMediaUrl(String? raw) {
+  final clean = (raw ?? '').trim();
+  if (clean.isEmpty) return '';
+  if (clean.startsWith('http://api.sharingwala.com')) {
+    return clean.replaceFirst('http://', 'https://');
+  }
+  if (clean.startsWith('http://') || clean.startsWith('https://')) {
+    return clean;
+  }
+  if (clean.startsWith('/uploads/') || clean.startsWith('uploads/')) {
+    final origin = Uri.parse(AdminEndpoints.baseUrl).origin;
+    final path = clean.startsWith('/') ? clean : '/$clean';
+    return '$origin$path';
+  }
+  return clean;
+}
+
 double _toDouble(dynamic val, [double defaultVal = 0.0]) {
   if (val == null) return defaultVal;
   if (val is num) return val.toDouble();
@@ -261,16 +280,22 @@ class AdminDriverItem {
       if (doc is Map) {
         final docType = doc['documentType']?.toString();
         final docNum = doc['documentNumber']?.toString();
-        final url = doc['fileUrl']?.toString();
+        final resolvedUrl = resolveAdminMediaUrl(doc['fileUrl']?.toString());
+        final url = resolvedUrl.isNotEmpty ? resolvedUrl : null;
         if (docType == 'DRIVING_LICENSE') {
-          dlFront ??= url;
+          if (dlFront == null) {
+            dlFront = url;
+          } else {
+            dlBack ??= url;
+          }
         } else if (docNum == 'LIVE_CAMERA_SELFIE' || docType == 'OTHER') {
           selfie ??= url;
         }
       }
     }
 
-    selfie ??= user['avatarUrl']?.toString();
+    final avatar = resolveAdminMediaUrl(user['avatarUrl']?.toString());
+    selfie ??= avatar.isNotEmpty ? avatar : null;
 
     return AdminDriverItem(
       id: json['id']?.toString() ?? '',
@@ -284,7 +309,7 @@ class AdminDriverItem {
       licenseFrontUrl: dlFront,
       licenseBackUrl: dlBack,
       selfieUrl: selfie,
-      userAvatarUrl: user['avatarUrl']?.toString(),
+      userAvatarUrl: avatar.isNotEmpty ? avatar : null,
       rejectedReason: json['rejectedReason']?.toString(),
     );
   }
@@ -306,6 +331,8 @@ class AdminParkingKycItem {
   final String? rejectedReason;
   final String? verifiedAt;
   final String? createdAt;
+  final String? drivingLicenseNumber;
+  final String? drivingLicenseStatus;
 
   AdminParkingKycItem({
     required this.id,
@@ -323,10 +350,14 @@ class AdminParkingKycItem {
     this.rejectedReason,
     this.verifiedAt,
     this.createdAt,
+    this.drivingLicenseNumber,
+    this.drivingLicenseStatus,
   });
 
   factory AdminParkingKycItem.fromJson(Map<String, dynamic> json) {
     final user = json['user'] as Map<String, dynamic>? ?? {};
+    final dl = user['driverProfile'] as Map<String, dynamic>?;
+    final rawAvatar = resolveAdminMediaUrl(user['avatarUrl']?.toString());
     return AdminParkingKycItem(
       id: json['id']?.toString() ?? '',
       userId: json['userId']?.toString() ?? user['id']?.toString() ?? '',
@@ -334,15 +365,17 @@ class AdminParkingKycItem {
       userUsername: user['username']?.toString() ?? '',
       userPhone: (json['phone'] ?? user['phone'])?.toString() ?? '',
       userEmail: user['email']?.toString(),
-      userAvatarUrl: user['avatarUrl']?.toString(),
+      userAvatarUrl: rawAvatar.isNotEmpty ? rawAvatar : null,
       aadhaarNumber: json['aadhaarNumber']?.toString() ?? '',
-      aadhaarPhotoUrl: json['aadhaarPhotoUrl']?.toString() ?? '',
-      selfieUrl: json['selfieUrl']?.toString() ?? '',
+      aadhaarPhotoUrl: resolveAdminMediaUrl(json['aadhaarPhotoUrl']?.toString()),
+      selfieUrl: resolveAdminMediaUrl(json['selfieUrl']?.toString()),
       phoneVerified: json['phoneVerified'] == true,
       status: json['status']?.toString() ?? 'PENDING',
       rejectedReason: json['rejectedReason']?.toString(),
       verifiedAt: json['verifiedAt']?.toString(),
       createdAt: (json['updatedAt'] ?? json['createdAt'])?.toString(),
+      drivingLicenseNumber: dl?['licenseNumber']?.toString(),
+      drivingLicenseStatus: dl?['verificationStatus']?.toString(),
     );
   }
 }

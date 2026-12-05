@@ -22,11 +22,11 @@ class ParkingKycScreen extends StatefulWidget {
 
 class _ParkingKycScreenState extends State<ParkingKycScreen> with SingleTickerProviderStateMixin {
   static const _tabs = <(String, String)>[
+    ('ALL', 'All submissions'),
     ('PENDING', 'Pending review'),
     ('APPROVED', 'Approved'),
     ('REJECTED', 'Rejected'),
     ('SUSPENDED', 'Suspended'),
-    ('ALL', 'All submissions'),
   ];
 
   late final TabController _tabController;
@@ -75,10 +75,17 @@ class _ParkingKycScreenState extends State<ParkingKycScreen> with SingleTickerPr
     return d == null ? '—' : DateFormat('d MMM yyyy').format(d);
   }
 
-  static String _formatAadhaar(String num) {
-    final digits = num.replaceAll(RegExp(r'\D'), '');
-    if (digits.length != 12) return num.isEmpty ? '—' : num;
-    return '${digits.substring(0, 4)} ${digits.substring(4, 8)} ${digits.substring(8, 12)}';
+  static String _formatDocLabel(AdminParkingKycItem item) {
+    final digits = item.aadhaarNumber.replaceAll(RegExp(r'\D'), '');
+    if (digits.length == 12) {
+      return '${digits.substring(0, 4)} ${digits.substring(4, 8)} ${digits.substring(8, 12)}';
+    }
+    if (item.aadhaarNumber.isNotEmpty) return item.aadhaarNumber;
+    if ((item.drivingLicenseNumber ?? '').isNotEmpty &&
+        !item.drivingLicenseNumber!.startsWith('DL_')) {
+      return 'DL: ${item.drivingLicenseNumber}';
+    }
+    return '—';
   }
 
   static List<String> _actionsFor(String status) => switch (status) {
@@ -359,7 +366,7 @@ class _ParkingKycScreenState extends State<ParkingKycScreen> with SingleTickerPr
                         ],
                       )),
                       DataCell(Text(
-                        _formatAadhaar(k.aadhaarNumber),
+                        _formatDocLabel(k),
                         style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w600),
                       )),
                       DataCell(Text(_fmtDate(k.createdAt))),
@@ -419,7 +426,7 @@ class _ParkingKycScreenState extends State<ParkingKycScreen> with SingleTickerPr
                     ],
                   ),
                   const SizedBox(height: 10),
-                  Text('Aadhaar: ${_formatAadhaar(k.aadhaarNumber)}', style: AppTextStyles.caption),
+                  Text('Doc: ${_formatDocLabel(k)}', style: AppTextStyles.caption),
                   const SizedBox(height: 8),
                   Row(
                     children: [
@@ -559,7 +566,7 @@ class _ParkingKycScreenState extends State<ParkingKycScreen> with SingleTickerPr
                           spacing: 10,
                           runSpacing: 10,
                           children: [
-                            _fact('Aadhaar Number', _formatAadhaar(item.aadhaarNumber)),
+                            _fact('Document / Aadhaar', _formatDocLabel(item)),
                             _fact(
                               'Mobile Verified',
                               item.phoneVerified ? 'Verified (${item.userPhone})' : 'Not verified',
