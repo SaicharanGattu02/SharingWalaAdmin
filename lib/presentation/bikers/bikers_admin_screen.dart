@@ -152,7 +152,10 @@ class _BikersAdminScreenState extends State<BikersAdminScreen> {
               ),
               const SizedBox(height: 10),
               if (trip.description.isNotEmpty) ...[
-                Text(trip.description, style: AppTextStyles.bodySmall),
+                Text(
+                  trip.description,
+                  style: AppTextStyles.body.copyWith(fontSize: 13),
+                ),
                 const SizedBox(height: 12),
               ],
               const Divider(),
