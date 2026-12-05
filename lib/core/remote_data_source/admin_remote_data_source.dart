@@ -90,6 +90,23 @@ abstract class AdminRemoteDataSource {
   Future<List<AdminBikerTripItem>> getBikerTrips({String? search, String? status});
   Future<ActionResult> updateBikerTripStatus(String id, String status, {String? reason});
   Future<ActionResult> deleteBikerTrip(String id);
+
+  // Parking Monitoring
+  Future<AdminParkingStats> getParkingStats();
+  Future<AdminPage<AdminParkingSlotItem>> getParkingSlots({
+    int page = 1,
+    int limit = 20,
+    String? search,
+    String? status,
+  });
+  Future<ActionResult> toggleParkingSlot(String id, bool isAvailable);
+  Future<AdminPage<AdminParkingBookingItem>> getParkingBookings({
+    int page = 1,
+    int limit = 20,
+    String? search,
+    String? status,
+    String? slotId,
+  });
 }
 
 class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
@@ -618,5 +635,65 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
   @override
   Future<ActionResult> deleteBikerTrip(String id) =>
       _act(() => dio.delete(AdminEndpoints.bikerTripDetails(id)), 'Bike trip removed');
+
+  @override
+  Future<AdminParkingStats> getParkingStats() async {
+    final res = await dio.get(AdminEndpoints.parkingStats);
+    return AdminParkingStats.fromJson(
+      Map<String, dynamic>.from(res.data['data'] as Map? ?? {}),
+    );
+  }
+
+  @override
+  Future<AdminPage<AdminParkingSlotItem>> getParkingSlots({
+    int page = 1,
+    int limit = 20,
+    String? search,
+    String? status,
+  }) async {
+    final query = <String, dynamic>{'page': page, 'limit': limit};
+    if (search != null && search.trim().isNotEmpty) query['search'] = search.trim();
+    if (status != null && status.isNotEmpty && status != 'ALL') query['status'] = status;
+    final res = await dio.get(AdminEndpoints.parkingSlots, queryParameters: query);
+    return AdminPage.fromData(
+      res.data['data'],
+      'slots',
+      AdminParkingSlotItem.fromJson,
+      requestedPage: page,
+      requestedLimit: limit,
+    );
+  }
+
+  @override
+  Future<ActionResult> toggleParkingSlot(String id, bool isAvailable) =>
+      _act(
+        () => dio.patch(
+          AdminEndpoints.toggleParkingSlot(id),
+          data: {'isAvailable': isAvailable},
+        ),
+        isAvailable ? 'Parking space enabled' : 'Parking space paused',
+      );
+
+  @override
+  Future<AdminPage<AdminParkingBookingItem>> getParkingBookings({
+    int page = 1,
+    int limit = 20,
+    String? search,
+    String? status,
+    String? slotId,
+  }) async {
+    final query = <String, dynamic>{'page': page, 'limit': limit};
+    if (search != null && search.trim().isNotEmpty) query['search'] = search.trim();
+    if (status != null && status.isNotEmpty && status != 'ALL') query['status'] = status;
+    if (slotId != null && slotId.isNotEmpty) query['slotId'] = slotId;
+    final res = await dio.get(AdminEndpoints.parkingBookings, queryParameters: query);
+    return AdminPage.fromData(
+      res.data['data'],
+      'bookings',
+      AdminParkingBookingItem.fromJson,
+      requestedPage: page,
+      requestedLimit: limit,
+    );
+  }
 }
 

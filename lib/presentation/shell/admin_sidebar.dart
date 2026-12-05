@@ -134,6 +134,13 @@ class AdminSidebar extends StatelessWidget {
         route: '/bikers',
         description: 'Group bike trips, gear rules and rider moderation',
       ),
+      AdminSidebarItem(
+        title: 'Parking Spaces',
+        icon: Icons.local_parking_outlined,
+        activeIcon: Icons.local_parking_rounded,
+        route: '/parking',
+        description: 'Monitor listed parking spaces, live occupancy and bookings',
+      ),
     ]),
     AdminSidebarSection('SAFETY', [
       AdminSidebarItem(

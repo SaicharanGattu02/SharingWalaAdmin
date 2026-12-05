@@ -1174,7 +1174,7 @@ class AdminBikerTripItem {
       id: json['id']?.toString() ?? '',
       title: json['title']?.toString() ?? 'Bike Trip',
       description: json['description']?.toString() ?? '',
-      coverImageUrl: json['coverImageUrl']?.toString(),
+      coverImageUrl: resolveAdminMediaUrl(json['coverImageUrl']?.toString()),
       status: json['status']?.toString() ?? 'PUBLISHED',
       startDate: json['startDate']?.toString() ?? '',
       endDate: json['endDate']?.toString() ?? '',
@@ -1186,7 +1186,7 @@ class AdminBikerTripItem {
       currentRiders: _toInt(json['currentRiders'], 1),
       durationDays: _toInt(json['durationDays'], 1),
       organizerName: json['organizerName']?.toString() ?? 'Biker',
-      organizerAvatar: json['organizerAvatar']?.toString(),
+      organizerAvatar: resolveAdminMediaUrl(json['organizerAvatar']?.toString()),
       organizerPhone: json['organizerPhone']?.toString(),
       minEngineCc: _toInt(json['minEngineCc'], 150),
       helmetMandatory: json['helmetMandatory'] != false,
@@ -1197,5 +1197,200 @@ class AdminBikerTripItem {
     );
   }
 }
+
+class AdminParkingStats {
+  final int totalSpaces;
+  final int activeSpaces;
+  final int inactiveSpaces;
+  final int occupiedNow;
+  final int totalBookings;
+  final int pendingRequests;
+  final int confirmedBookings;
+  final int completedBookings;
+  final int cancelledBookings;
+  final double totalRevenue;
+
+  const AdminParkingStats({
+    this.totalSpaces = 0,
+    this.activeSpaces = 0,
+    this.inactiveSpaces = 0,
+    this.occupiedNow = 0,
+    this.totalBookings = 0,
+    this.pendingRequests = 0,
+    this.confirmedBookings = 0,
+    this.completedBookings = 0,
+    this.cancelledBookings = 0,
+    this.totalRevenue = 0,
+  });
+
+  factory AdminParkingStats.fromJson(Map<String, dynamic> json) {
+    return AdminParkingStats(
+      totalSpaces: _toInt(json['totalSpaces']),
+      activeSpaces: _toInt(json['activeSpaces']),
+      inactiveSpaces: _toInt(json['inactiveSpaces']),
+      occupiedNow: _toInt(json['occupiedNow']),
+      totalBookings: _toInt(json['totalBookings']),
+      pendingRequests: _toInt(json['pendingRequests']),
+      confirmedBookings: _toInt(json['confirmedBookings']),
+      completedBookings: _toInt(json['completedBookings']),
+      cancelledBookings: _toInt(json['cancelledBookings']),
+      totalRevenue: _toDouble(json['totalRevenue']),
+    );
+  }
+}
+
+class AdminParkingSlotItem {
+  final String id;
+  final String title;
+  final String address;
+  final double latitude;
+  final double longitude;
+  final List<String> vehicleTypes;
+  final double pricePerHour;
+  final bool isAvailable;
+  final bool occupiedNow;
+  final int activeBookingCount;
+  final int pendingRequestsCount;
+  final int totalBookingsCount;
+  final double revenue;
+  final List<String> images;
+  final String ownerId;
+  final String ownerName;
+  final String ownerPhone;
+  final String? ownerAvatar;
+  final String createdAt;
+
+  AdminParkingSlotItem({
+    required this.id,
+    required this.title,
+    required this.address,
+    required this.latitude,
+    required this.longitude,
+    required this.vehicleTypes,
+    required this.pricePerHour,
+    required this.isAvailable,
+    required this.occupiedNow,
+    required this.activeBookingCount,
+    required this.pendingRequestsCount,
+    required this.totalBookingsCount,
+    required this.revenue,
+    required this.images,
+    required this.ownerId,
+    required this.ownerName,
+    required this.ownerPhone,
+    this.ownerAvatar,
+    required this.createdAt,
+  });
+
+  factory AdminParkingSlotItem.fromJson(Map<String, dynamic> json) {
+    final rawImages = (json['images'] as List? ?? [])
+        .map((e) => resolveAdminMediaUrl(e?.toString()))
+        .whereType<String>()
+        .toList();
+    final rawVehicles = (json['vehicleTypes'] as List? ?? [])
+        .map((e) => e?.toString() ?? '')
+        .where((e) => e.isNotEmpty)
+        .toList();
+    return AdminParkingSlotItem(
+      id: json['id']?.toString() ?? '',
+      title: json['title']?.toString() ?? 'Parking Space',
+      address: json['address']?.toString() ?? '',
+      latitude: _toDouble(json['latitude']),
+      longitude: _toDouble(json['longitude']),
+      vehicleTypes: rawVehicles,
+      pricePerHour: _toDouble(json['pricePerHour']),
+      isAvailable: json['isAvailable'] != false,
+      occupiedNow: json['occupiedNow'] == true,
+      activeBookingCount: _toInt(json['activeBookingCount']),
+      pendingRequestsCount: _toInt(json['pendingRequestsCount']),
+      totalBookingsCount: _toInt(json['totalBookingsCount']),
+      revenue: _toDouble(json['revenue']),
+      images: rawImages,
+      ownerId: json['ownerId']?.toString() ?? '',
+      ownerName: json['ownerName']?.toString() ?? 'Host',
+      ownerPhone: json['ownerPhone']?.toString() ?? '',
+      ownerAvatar: resolveAdminMediaUrl(json['ownerAvatar']?.toString()),
+      createdAt: json['createdAt']?.toString() ?? '',
+    );
+  }
+}
+
+class AdminParkingBookingItem {
+  final String id;
+  final String slotId;
+  final String slotTitle;
+  final String slotAddress;
+  final String ownerName;
+  final String ownerPhone;
+  final String customerId;
+  final String customerName;
+  final String customerPhone;
+  final String? customerAvatar;
+  final bool customerKycVerified;
+  final String vehicleType;
+  final String planType;
+  final int durationHours;
+  final double totalAmount;
+  final String status;
+  final String bookingDate;
+  final String endAt;
+  final String? vacatedAt;
+  final String? vacatedBy;
+  final String? rejectedReason;
+  final String createdAt;
+
+  AdminParkingBookingItem({
+    required this.id,
+    required this.slotId,
+    required this.slotTitle,
+    required this.slotAddress,
+    required this.ownerName,
+    required this.ownerPhone,
+    required this.customerId,
+    required this.customerName,
+    required this.customerPhone,
+    this.customerAvatar,
+    required this.customerKycVerified,
+    required this.vehicleType,
+    required this.planType,
+    required this.durationHours,
+    required this.totalAmount,
+    required this.status,
+    required this.bookingDate,
+    required this.endAt,
+    this.vacatedAt,
+    this.vacatedBy,
+    this.rejectedReason,
+    required this.createdAt,
+  });
+
+  factory AdminParkingBookingItem.fromJson(Map<String, dynamic> json) {
+    return AdminParkingBookingItem(
+      id: json['id']?.toString() ?? '',
+      slotId: json['slotId']?.toString() ?? '',
+      slotTitle: json['slotTitle']?.toString() ?? 'Parking Space',
+      slotAddress: json['slotAddress']?.toString() ?? '',
+      ownerName: json['ownerName']?.toString() ?? 'Host',
+      ownerPhone: json['ownerPhone']?.toString() ?? '',
+      customerId: json['customerId']?.toString() ?? '',
+      customerName: json['customerName']?.toString() ?? 'Driver',
+      customerPhone: json['customerPhone']?.toString() ?? '',
+      customerAvatar: resolveAdminMediaUrl(json['customerAvatar']?.toString()),
+      customerKycVerified: json['customerKycVerified'] == true,
+      vehicleType: json['vehicleType']?.toString() ?? 'CAR',
+      planType: json['planType']?.toString() ?? 'hourly',
+      durationHours: _toInt(json['durationHours'], 1),
+      totalAmount: _toDouble(json['totalAmount']),
+      status: json['status']?.toString() ?? 'PENDING',
+      bookingDate: json['bookingDate']?.toString() ?? '',
+      endAt: json['endAt']?.toString() ?? '',
+      vacatedAt: json['vacatedAt']?.toString(),
+      vacatedBy: json['vacatedBy']?.toString(),
+      rejectedReason: json['rejectedReason']?.toString(),
+      createdAt: json['createdAt']?.toString() ?? '',
+    );
+  }
+}
+
 
 

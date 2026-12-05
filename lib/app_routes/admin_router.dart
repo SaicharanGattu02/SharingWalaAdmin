@@ -6,6 +6,7 @@ import '../presentation/bookings/bookings_screen.dart';
 import '../presentation/communities/communities_screen.dart';
 import '../presentation/dashboard/dashboard_screen.dart';
 import '../presentation/drivers/drivers_screen.dart';
+import '../presentation/parking/parking_admin_screen.dart';
 import '../presentation/parking_kyc/parking_kyc_screen.dart';
 import '../presentation/pricing/pricing_screen.dart';
 import '../presentation/reports/reports_screen.dart';
@@ -64,6 +65,10 @@ class AdminRouter {
             title = 'Stranger Section (Trips, Meetups, Plans & Reels)';
           } else if (loc.startsWith('/bikers')) {
             title = 'Bikers Club (Group Bike Trips)';
+          } else if (loc.startsWith('/parking-kyc')) {
+            title = 'Parking KYC Verification';
+          } else if (loc.startsWith('/parking')) {
+            title = 'Parking Spaces & Bookings';
           } else if (loc.startsWith('/reports')) {
             title = 'Trust & Safety Reports';
           } else if (loc.startsWith('/communities')) {
@@ -122,6 +127,10 @@ class AdminRouter {
           GoRoute(
             path: '/bikers',
             builder: (context, state) => const BikersAdminScreen(),
+          ),
+          GoRoute(
+            path: '/parking',
+            builder: (context, state) => const ParkingAdminScreen(),
           ),
           GoRoute(
             path: '/reports',

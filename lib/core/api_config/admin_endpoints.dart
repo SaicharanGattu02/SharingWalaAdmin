@@ -87,6 +87,12 @@ class AdminEndpoints {
   static String bikerTripDetails(String id) => '$baseUrl/bikers/trips/$id';
   static String bikerTripStatus(String id) => '$baseUrl/bikers/trips/$id/status';
 
+  // Parking Spaces & Bookings Monitoring
+  static const String parkingStats = '$baseUrl/parking/stats';
+  static const String parkingSlots = '$baseUrl/parking/slots';
+  static String toggleParkingSlot(String id) => '$baseUrl/parking/slots/$id/availability';
+  static const String parkingBookings = '$baseUrl/parking/bookings';
+
   // Emergency SOS Monitoring
   static const String sos = '$baseUrl/sos';
   static String sosDetails(String id) => '$baseUrl/sos/$id';
