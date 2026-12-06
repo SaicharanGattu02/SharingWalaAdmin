@@ -2,11 +2,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:socket_io_client/socket_io_client.dart' as io;
 import '../../bloc/auth/admin_auth_cubit.dart';
 import '../../bloc/auth/admin_auth_state.dart';
 import '../../core/api_config/admin_endpoints.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../services/admin_auth_service.dart';
 import '../../services/api_client.dart';
 import '../../widgets/responsive_layout.dart';
 import 'admin_sidebar.dart';
@@ -212,13 +214,17 @@ class _AdminNotificationBell extends StatefulWidget {
 
 class _AdminNotificationBellState extends State<_AdminNotificationBell> {
   Timer? _timer;
+  io.Socket? _socket;
   int _unreadCount = 0;
   List<Map<String, dynamic>> _items = const [];
+  final Set<String> _seenIds = {};
+  bool _initialLoaded = false;
 
   @override
   void initState() {
     super.initState();
     _fetchNotifications();
+    _connectSocket();
     _timer = Timer.periodic(
       const Duration(seconds: 20),
       (_) => _fetchNotifications(),
@@ -228,7 +234,99 @@ class _AdminNotificationBellState extends State<_AdminNotificationBell> {
   @override
   void dispose() {
     _timer?.cancel();
+    _socket?.clearListeners();
+    _socket?.disconnect();
+    _socket?.dispose();
     super.dispose();
+  }
+
+  Future<void> _connectSocket() async {
+    try {
+      final token = await AdminAuthService.getAccessToken();
+      if (token == null || token.isEmpty || !mounted) return;
+      final socketUrl = AdminEndpoints.baseUrl.replaceFirst(RegExp(r'/api/v1/admin/?$'), '');
+      final socket = io.io(
+        socketUrl,
+        io.OptionBuilder()
+            .setTransports(['websocket'])
+            .setAuth({'token': token})
+            .enableAutoConnect()
+            .enableReconnection()
+            .build(),
+      );
+      socket.on('admin:kyc_submitted', (data) {
+        if (!mounted) return;
+        final map = data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
+        final isDriver = map['type']?.toString() == 'DRIVER_KYC';
+        final who = map['userName']?.toString();
+        final label = isDriver
+            ? 'New Driver / Rider KYC Submitted'
+            : 'New Parking KYC Submitted';
+        _showLiveToast(
+          title: who != null && who.isNotEmpty ? '$label ($who)' : label,
+          route: isDriver ? '/drivers' : '/parking-kyc',
+        );
+        _fetchNotifications();
+      });
+      socket.on('admin:sos_alert', (data) {
+        if (!mounted) return;
+        final map = data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
+        final who = map['userName']?.toString() ?? 'User';
+        final addr = map['address']?.toString() ?? '';
+        _showLiveToast(
+          title: addr.isNotEmpty
+              ? 'SOS Alert: $who near $addr'
+              : 'SOS Alert triggered by $who',
+          route: '/sos',
+          isEmergency: true,
+        );
+        _fetchNotifications();
+      });
+      _socket = socket;
+    } catch (_) {}
+  }
+
+  void _showLiveToast({
+    required String title,
+    required String route,
+    bool isEmergency = false,
+  }) {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: isEmergency ? AppColors.error : AppColors.textDark,
+        duration: Duration(seconds: isEmergency ? 10 : 6),
+        content: Row(
+          children: [
+            Icon(
+              isEmergency
+                  ? Icons.warning_amber_rounded
+                  : Icons.notifications_active_rounded,
+              color: isEmergency ? Colors.white : AppColors.brand,
+              size: 20,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(
+                    fontWeight: FontWeight.w600, color: Colors.white),
+              ),
+            ),
+          ],
+        ),
+        action: SnackBarAction(
+          label: isEmergency ? 'Open SOS' : 'Review',
+          textColor: isEmergency ? Colors.white : AppColors.brand,
+          onPressed: () {
+            if (mounted) context.go(route);
+          },
+        ),
+      ),
+    );
   }
 
   Future<void> _fetchNotifications() async {
@@ -243,6 +341,26 @@ class _AdminNotificationBellState extends State<_AdminNotificationBell> {
             .toList();
         final count = int.tryParse(data['unreadCount']?.toString() ?? '') ??
             rawItems.length;
+
+        if (_initialLoaded) {
+          for (final item in rawItems) {
+            final id = item['id']?.toString() ?? '';
+            if (id.isNotEmpty && !_seenIds.contains(id)) {
+              final isSos = item['type']?.toString() == 'SOS_EMERGENCY';
+              _showLiveToast(
+                title: item['title']?.toString() ?? 'New Alert',
+                route: item['route']?.toString() ?? '/drivers',
+                isEmergency: isSos,
+              );
+              break;
+            }
+          }
+        }
+        _seenIds
+          ..clear()
+          ..addAll(rawItems.map((e) => e['id']?.toString() ?? '').where((e) => e.isNotEmpty));
+        _initialLoaded = true;
+
         setState(() {
           _unreadCount = count;
           _items = rawItems;
@@ -304,9 +422,11 @@ class _AdminNotificationBellState extends State<_AdminNotificationBell> {
           ),
           const PopupMenuDivider(),
           ..._items.take(8).map((item) {
-            final isDriver = item['type']?.toString() == 'DRIVER_KYC';
+            final type = item['type']?.toString() ?? '';
+            final isSos = type == 'SOS_EMERGENCY';
+            final isDriver = type == 'DRIVER_KYC';
             final route = item['route']?.toString() ??
-                (isDriver ? '/drivers' : '/parking-kyc');
+                (isSos ? '/sos' : (isDriver ? '/drivers' : '/parking-kyc'));
             return PopupMenuItem<String>(
               value: route,
               child: SizedBox(
@@ -317,11 +437,15 @@ class _AdminNotificationBellState extends State<_AdminNotificationBell> {
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
                       child: Icon(
-                        isDriver
-                            ? Icons.badge_outlined
-                            : Icons.local_parking_rounded,
+                        isSos
+                            ? Icons.sos_rounded
+                            : (isDriver
+                                ? Icons.badge_outlined
+                                : Icons.local_parking_rounded),
                         size: 18,
-                        color: isDriver ? AppColors.info : AppColors.warning,
+                        color: isSos
+                            ? AppColors.error
+                            : (isDriver ? AppColors.info : AppColors.warning),
                       ),
                     ),
                     const SizedBox(width: 10),
