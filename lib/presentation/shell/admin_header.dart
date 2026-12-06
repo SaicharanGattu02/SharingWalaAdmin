@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../bloc/auth/admin_auth_cubit.dart';
 import '../../bloc/auth/admin_auth_state.dart';
+import '../../core/api_config/admin_endpoints.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../services/api_client.dart';
 import '../../widgets/responsive_layout.dart';
 import 'admin_sidebar.dart';
 import 'widgets/change_password_dialog.dart';
@@ -76,6 +79,8 @@ class AdminHeader extends StatelessWidget implements PreferredSizeWidget {
               ],
             ),
           ),
+          const _AdminNotificationBell(),
+          const SizedBox(width: 8),
           BlocBuilder<AdminAuthCubit, AdminAuthState>(
             builder: (context, state) {
               String name = 'Admin';
@@ -195,5 +200,201 @@ class AdminHeader extends StatelessWidget implements PreferredSizeWidget {
       await context.read<AdminAuthCubit>().logout();
       if (context.mounted) context.go('/login');
     }
+  }
+}
+
+class _AdminNotificationBell extends StatefulWidget {
+  const _AdminNotificationBell();
+
+  @override
+  State<_AdminNotificationBell> createState() => _AdminNotificationBellState();
+}
+
+class _AdminNotificationBellState extends State<_AdminNotificationBell> {
+  Timer? _timer;
+  int _unreadCount = 0;
+  List<Map<String, dynamic>> _items = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchNotifications();
+    _timer = Timer.periodic(
+      const Duration(seconds: 20),
+      (_) => _fetchNotifications(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _fetchNotifications() async {
+    try {
+      final res = await ApiClient.dio.get(AdminEndpoints.notifications);
+      if (!mounted) return;
+      final data = res.data is Map ? res.data['data'] : null;
+      if (data is Map) {
+        final rawItems = (data['items'] as List? ?? [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+        final count = int.tryParse(data['unreadCount']?.toString() ?? '') ??
+            rawItems.length;
+        setState(() {
+          _unreadCount = count;
+          _items = rawItems;
+        });
+      }
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<String>(
+      tooltip: 'KYC & Admin Notifications',
+      offset: const Offset(0, 48),
+      onOpened: _fetchNotifications,
+      onSelected: (route) {
+        if (route.isNotEmpty) {
+          context.go(route);
+        }
+      },
+      itemBuilder: (_) {
+        if (_items.isEmpty) {
+          return [
+            PopupMenuItem<String>(
+              enabled: false,
+              child: SizedBox(
+                width: 280,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.check_circle_outline,
+                          color: AppColors.success, size: 20),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'No pending KYC notifications',
+                          style: AppTextStyles.body,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ];
+        }
+        return [
+          PopupMenuItem<String>(
+            enabled: false,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Pending KYC Alerts', style: AppTextStyles.bodyBold),
+                Text('$_unreadCount pending',
+                    style: AppTextStyles.caption
+                        .copyWith(color: AppColors.warning)),
+              ],
+            ),
+          ),
+          const PopupMenuDivider(),
+          ..._items.take(8).map((item) {
+            final isDriver = item['type']?.toString() == 'DRIVER_KYC';
+            final route = item['route']?.toString() ??
+                (isDriver ? '/drivers' : '/parking-kyc');
+            return PopupMenuItem<String>(
+              value: route,
+              child: SizedBox(
+                width: 310,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Icon(
+                        isDriver
+                            ? Icons.badge_outlined
+                            : Icons.local_parking_rounded,
+                        size: 18,
+                        color: isDriver ? AppColors.info : AppColors.warning,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item['title']?.toString() ?? 'KYC Pending',
+                            style: AppTextStyles.bodyBold
+                                .copyWith(fontSize: 13),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            item['subtitle']?.toString() ?? '',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.caption,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+        ];
+      },
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: AppColors.lightBg,
+              shape: BoxShape.circle,
+              border: Border.all(color: AppColors.lightBorder),
+            ),
+            child: Icon(
+              _unreadCount > 0
+                  ? Icons.notifications_active_rounded
+                  : Icons.notifications_none_rounded,
+              size: 20,
+              color: _unreadCount > 0 ? AppColors.primary : AppColors.textDark,
+            ),
+          ),
+          if (_unreadCount > 0)
+            Positioned(
+              top: -3,
+              right: -3,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.error,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.white, width: 1.5),
+                ),
+                constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                child: Text(
+                  _unreadCount > 99 ? '99+' : '$_unreadCount',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }

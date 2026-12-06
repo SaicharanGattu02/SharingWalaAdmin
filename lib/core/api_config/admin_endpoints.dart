@@ -93,6 +93,9 @@ class AdminEndpoints {
   static String toggleParkingSlot(String id) => '$baseUrl/parking/slots/$id/availability';
   static const String parkingBookings = '$baseUrl/parking/bookings';
 
+  // Admin Notifications (Pending KYC Alerts)
+  static const String notifications = '$baseUrl/notifications';
+
   // Emergency SOS Monitoring
   static const String sos = '$baseUrl/sos';
   static String sosDetails(String id) => '$baseUrl/sos/$id';
