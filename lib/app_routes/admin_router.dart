@@ -66,8 +66,6 @@ class AdminRouter {
             title = 'Stranger Section (Trips, Meetups, Plans & Reels)';
           } else if (loc.startsWith('/bikers')) {
             title = 'Bikers Club (Group Bike Trips)';
-          } else if (loc.startsWith('/parking-kyc')) {
-            title = 'Parking KYC Verification';
           } else if (loc.startsWith('/parking')) {
             title = 'Parking Spaces & Bookings';
           } else if (loc.startsWith('/rewards')) {

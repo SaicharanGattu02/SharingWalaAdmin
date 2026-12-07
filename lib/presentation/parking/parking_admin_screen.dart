@@ -290,7 +290,7 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
                 const SizedBox(height: 20),
                 Container(
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: AppColors.lightSurface,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: AppColors.lightBorder),
                   ),
@@ -305,7 +305,7 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
                           unselectedLabelColor: AppColors.textMuted,
                           indicatorColor: AppColors.primary,
                           indicatorWeight: 3,
-                          labelStyle: const TextStyle(fontWeight: FontWeight.w700),
+                          labelStyle: AppTextStyles.bodyBold,
                           onTap: (_) => setState(() {}),
                           tabs: [
                             Tab(
@@ -429,8 +429,8 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
         value: currency.format(stats.totalRevenue),
         subtitle: '${stats.cancelledBookings} cancelled/rejected',
         icon: Icons.currency_rupee_rounded,
-        iconColor: const Color(0xFF0F766E),
-        iconBgColor: const Color(0xFFCCFBF1),
+        iconColor: AppColors.purple,
+        iconBgColor: AppColors.purpleBg,
         onTap: () {
           setState(() {
             _tabController.index = 1;
@@ -498,10 +498,10 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
                       });
                       _fetch();
                     },
-                    selectedColor: AppColors.primaryLight,
-                    labelStyle: TextStyle(
+                    selectedColor: AppColors.primarySoft,
+                    labelStyle: AppTextStyles.caption.copyWith(
                       fontWeight: FontWeight.w600,
-                      color: selected ? AppColors.textDark : AppColors.textMuted,
+                      color: selected ? AppColors.primaryDark : AppColors.textMuted,
                     ),
                   );
                 }).toList(),
@@ -608,14 +608,13 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
                         slot.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+                        style: AppTextStyles.bodyBold,
                       ),
                       Text(
                         slot.address,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 12, color: AppColors.textMuted),
+                        style: AppTextStyles.caption,
                       ),
                     ],
                   ),
@@ -629,12 +628,10 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(slot.ownerName,
-                  style: const TextStyle(fontWeight: FontWeight.w600)),
+              Text(slot.ownerName, style: AppTextStyles.bodyBold),
               Text(
                 slot.ownerPhone.isEmpty ? '-' : slot.ownerPhone,
-                style:
-                    const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                style: AppTextStyles.caption,
               ),
             ],
           ),
@@ -645,13 +642,12 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text('₹${slot.pricePerHour.toStringAsFixed(0)}/hr',
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
+                  style: AppTextStyles.bodyBold),
               Text(
                 slot.vehicleTypes.isEmpty
                     ? 'Any vehicle'
                     : slot.vehicleTypes.join(', '),
-                style:
-                    const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                style: AppTextStyles.caption,
               ),
             ],
           ),
@@ -662,18 +658,17 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text('${slot.totalBookingsCount} total',
-                  style: const TextStyle(fontWeight: FontWeight.w600)),
+                  style: AppTextStyles.bodyBold),
               Text(
                 '${slot.activeBookingCount} active • ${slot.pendingRequestsCount} pending',
-                style:
-                    const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                style: AppTextStyles.caption,
               ),
             ],
           ),
         ),
         DataCell(Text(
           '₹${slot.revenue.toStringAsFixed(0)}',
-          style: const TextStyle(fontWeight: FontWeight.w700),
+          style: AppTextStyles.bodyBold,
         )),
         DataCell(statusBadge),
         DataCell(
@@ -851,10 +846,10 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
                       });
                       _fetch();
                     },
-                    selectedColor: AppColors.primaryLight,
-                    labelStyle: TextStyle(
+                    selectedColor: AppColors.primarySoft,
+                    labelStyle: AppTextStyles.caption.copyWith(
                       fontWeight: FontWeight.w600,
-                      color: selected ? AppColors.textDark : AppColors.textMuted,
+                      color: selected ? AppColors.primaryDark : AppColors.textMuted,
                     ),
                   );
                 }).toList(),
@@ -1076,26 +1071,62 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
                 children: [
                   Expanded(
                     child: Text(b.slotTitle,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w700, fontSize: 15)),
+                        style: AppTextStyles.bodyBold.copyWith(fontSize: 15)),
                   ),
                   StatusBadge(status: b.status),
                 ],
               ),
               const SizedBox(height: 6),
               Text('Driver: ${b.customerName} (${b.customerPhone})',
-                  style: const TextStyle(fontSize: 13)),
-              Text('Host: ${b.ownerName}',
-                  style: const TextStyle(
-                      fontSize: 12, color: AppColors.textMuted)),
+                  style: AppTextStyles.body.copyWith(fontSize: 13)),
+              Text('Host: ${b.ownerName}', style: AppTextStyles.caption),
               const SizedBox(height: 6),
               Text(
                 '${_formatDateTime(b.bookingDate)} • ${b.vehicleType} • ₹${b.totalAmount.toStringAsFixed(0)}',
-                style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textDark),
+                style: AppTextStyles.caption.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textDark,
+                ),
               ),
+              if (b.status == 'PENDING' || b.status == 'CONFIRMED') ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    if (b.status == 'PENDING') ...[
+                      TextButton(
+                        onPressed: _toggling.contains(b.id)
+                            ? null
+                            : () => _updateBookingStatus(b, 'CONFIRMED'),
+                        child: Text('Confirm',
+                            style: AppTextStyles.button.copyWith(color: AppColors.success)),
+                      ),
+                      TextButton(
+                        onPressed: _toggling.contains(b.id)
+                            ? null
+                            : () => _updateBookingStatus(b, 'REJECTED'),
+                        child: Text('Reject',
+                            style: AppTextStyles.button.copyWith(color: AppColors.error)),
+                      ),
+                    ] else if (b.status == 'CONFIRMED') ...[
+                      TextButton(
+                        onPressed: _toggling.contains(b.id)
+                            ? null
+                            : () => _updateBookingStatus(b, 'COMPLETED'),
+                        child: Text('Complete',
+                            style: AppTextStyles.button.copyWith(color: AppColors.primary)),
+                      ),
+                      TextButton(
+                        onPressed: _toggling.contains(b.id)
+                            ? null
+                            : () => _updateBookingStatus(b, 'CANCELLED'),
+                        child: Text('Cancel',
+                            style: AppTextStyles.button.copyWith(color: AppColors.error)),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
             ],
           ),
         ),
@@ -1351,9 +1382,8 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
             width: 120,
             child: Text(
               label,
-              style: const TextStyle(
+              style: AppTextStyles.caption.copyWith(
                 fontWeight: FontWeight.w600,
-                color: AppColors.textMuted,
                 fontSize: 13,
               ),
             ),
@@ -1361,7 +1391,10 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
           Expanded(
             child: Text(
               value.isEmpty ? '-' : value,
-              style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
+              style: AppTextStyles.body.copyWith(
+                fontWeight: FontWeight.w500,
+                fontSize: 13,
+              ),
             ),
           ),
         ],
