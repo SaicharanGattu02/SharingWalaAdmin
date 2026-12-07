@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../bloc/parking_admin/parking_admin_cubit.dart';
 import '../../bloc/parking_admin/parking_admin_state.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../models/admin_extra_models.dart';
 import '../../models/admin_models.dart';
 import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/empty_state.dart';
@@ -110,9 +112,135 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
           bookingsLimit: _bookingsLimit,
           bookingsSearch: _bookingsSearch,
           bookingsStatus: _bookingsStatus,
+          slotId: _filterSlotId,
         );
     if (!mounted) return;
     setState(() => _toggling.remove(slot.id));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(res.message),
+      backgroundColor: res.ok ? AppColors.success : AppColors.error,
+    ));
+  }
+
+  Future<void> _editSlot(AdminParkingSlotItem slot) async {
+    final saved = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => _EditParkingSlotDialog(
+        slot: slot,
+        onSave: (payload) => context.read<ParkingAdminCubit>().updateSlot(
+              slot.id,
+              payload,
+              slotsPage: _slotsPage,
+              slotsLimit: _slotsLimit,
+              slotsSearch: _slotsSearch,
+              slotsStatus: _slotsStatus,
+              bookingsPage: _bookingsPage,
+              bookingsLimit: _bookingsLimit,
+              bookingsSearch: _bookingsSearch,
+              bookingsStatus: _bookingsStatus,
+              slotId: _filterSlotId,
+            ),
+      ),
+    );
+    if (saved == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Parking space updated successfully'),
+        backgroundColor: AppColors.success,
+      ));
+    }
+  }
+
+  Future<void> _deleteSlot(AdminParkingSlotItem slot) async {
+    if (_toggling.contains(slot.id)) return;
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (context) => ConfirmationDialog(
+        title: 'Delete parking space?',
+        message:
+            'Are you sure you want to permanently remove "${slot.title}"? This will also remove its booking history.',
+        confirmText: 'Delete',
+        confirmColor: AppColors.error,
+      ),
+    );
+    if (result == null || !mounted) return;
+
+    setState(() => _toggling.add(slot.id));
+    final res = await context.read<ParkingAdminCubit>().deleteSlot(
+          slot.id,
+          slotsPage: _slotsPage,
+          slotsLimit: _slotsLimit,
+          slotsSearch: _slotsSearch,
+          slotsStatus: _slotsStatus,
+          bookingsPage: _bookingsPage,
+          bookingsLimit: _bookingsLimit,
+          bookingsSearch: _bookingsSearch,
+          bookingsStatus: _bookingsStatus,
+          slotId: _filterSlotId,
+        );
+    if (!mounted) return;
+    setState(() => _toggling.remove(slot.id));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(res.message),
+      backgroundColor: res.ok ? AppColors.success : AppColors.error,
+    ));
+  }
+
+  Future<void> _updateBookingStatus(
+    AdminParkingBookingItem b,
+    String nextStatus,
+  ) async {
+    if (_toggling.contains(b.id)) return;
+    final needsReason = nextStatus == 'REJECTED' || nextStatus == 'CANCELLED';
+    final label = switch (nextStatus) {
+      'CONFIRMED' => 'Confirm booking?',
+      'COMPLETED' => 'Mark booking completed?',
+      'REJECTED' => 'Reject booking?',
+      'CANCELLED' => 'Cancel booking?',
+      _ => 'Update booking?',
+    };
+    final color = switch (nextStatus) {
+      'CONFIRMED' => AppColors.success,
+      'COMPLETED' => AppColors.primary,
+      'REJECTED' || 'CANCELLED' => AppColors.error,
+      _ => AppColors.primary,
+    };
+
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (context) => ConfirmationDialog(
+        title: label,
+        message:
+            'Update booking for "${b.slotTitle}" (${b.customerName}) to $nextStatus.',
+        confirmText: nextStatus == 'CONFIRMED'
+            ? 'Confirm'
+            : (nextStatus == 'COMPLETED'
+                ? 'Complete'
+                : (nextStatus == 'REJECTED' ? 'Reject' : 'Cancel')),
+        confirmColor: color,
+        requireReason: needsReason,
+        reasonHint: needsReason ? 'Enter reason for driver/host' : null,
+      ),
+    );
+    if (result == null || !mounted) return;
+
+    setState(() => _toggling.add(b.id));
+    final res = await context.read<ParkingAdminCubit>().updateBookingStatus(
+          b.id,
+          nextStatus,
+          reason: result['reason']?.toString(),
+          slotsPage: _slotsPage,
+          slotsLimit: _slotsLimit,
+          slotsSearch: _slotsSearch,
+          slotsStatus: _slotsStatus,
+          bookingsPage: _bookingsPage,
+          bookingsLimit: _bookingsLimit,
+          bookingsSearch: _bookingsSearch,
+          bookingsStatus: _bookingsStatus,
+          slotId: _filterSlotId,
+        );
+    if (!mounted) return;
+    setState(() => _toggling.remove(b.id));
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(res.message),
       backgroundColor: res.ok ? AppColors.success : AppColors.error,
@@ -149,6 +277,11 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
                       ? '${stats.totalSpaces} listed spaces • ${stats.occupiedNow} occupied right now • ${stats.pendingRequests} pending requests'
                       : 'Monitor host parking spaces, live occupancy, and driver bookings',
                   actions: [
+                    OutlinedButton.icon(
+                      onPressed: () => context.go('/parking-kyc'),
+                      icon: const Icon(Icons.badge_outlined, size: 17),
+                      label: const Text('Parking KYC'),
+                    ),
                     RefreshAction(busy: isLoading, onPressed: _fetch),
                   ],
                 ),
@@ -553,6 +686,11 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
                 onPressed: () => _showSlotDetails(slot),
               ),
               IconButton(
+                tooltip: 'Edit space',
+                icon: const Icon(Icons.edit_outlined, size: 19, color: AppColors.primary),
+                onPressed: _toggling.contains(slot.id) ? null : () => _editSlot(slot),
+              ),
+              IconButton(
                 tooltip: slot.isAvailable ? 'Pause space' : 'Enable space',
                 icon: Icon(
                   slot.isAvailable
@@ -563,6 +701,11 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
                 ),
                 onPressed:
                     _toggling.contains(slot.id) ? null : () => _toggleSlot(slot),
+              ),
+              IconButton(
+                tooltip: 'Delete space',
+                icon: const Icon(Icons.delete_outline_rounded, size: 19, color: AppColors.error),
+                onPressed: _toggling.contains(slot.id) ? null : () => _deleteSlot(slot),
               ),
             ],
           ),
@@ -634,14 +777,28 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Host: ${slot.ownerName}',
-                      style: const TextStyle(
-                          fontSize: 12, color: AppColors.textMuted)),
-                  TextButton(
-                    onPressed: _toggling.contains(slot.id)
-                        ? null
-                        : () => _toggleSlot(slot),
-                    child: Text(slot.isAvailable ? 'Pause' : 'Enable'),
+                  Expanded(
+                    child: Text('Host: ${slot.ownerName}',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 12, color: AppColors.textMuted)),
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextButton(
+                        onPressed: _toggling.contains(slot.id)
+                            ? null
+                            : () => _editSlot(slot),
+                        child: const Text('Edit'),
+                      ),
+                      TextButton(
+                        onPressed: _toggling.contains(slot.id)
+                            ? null
+                            : () => _toggleSlot(slot),
+                        child: Text(slot.isAvailable ? 'Pause' : 'Enable'),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -747,7 +904,7 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
                     DataColumn(label: Text('VEHICLE & PLAN')),
                     DataColumn(label: Text('AMOUNT')),
                     DataColumn(label: Text('STATUS')),
-                    DataColumn(label: Text('INSPECT')),
+                    DataColumn(label: Text('ACTIONS')),
                   ],
                   rows: state.bookingsPage.items.map(_buildBookingRow).toList(),
                 ),
@@ -848,10 +1005,50 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
         )),
         DataCell(StatusBadge(status: b.status)),
         DataCell(
-          IconButton(
-            tooltip: 'Booking details',
-            icon: const Icon(Icons.visibility_outlined, size: 19),
-            onPressed: () => _showBookingDetails(b),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: 'Booking details',
+                icon: const Icon(Icons.visibility_outlined, size: 19),
+                onPressed: () => _showBookingDetails(b),
+              ),
+              if (b.status == 'PENDING') ...[
+                IconButton(
+                  tooltip: 'Confirm booking',
+                  icon: const Icon(Icons.check_circle_outline_rounded,
+                      size: 19, color: AppColors.success),
+                  onPressed: _toggling.contains(b.id)
+                      ? null
+                      : () => _updateBookingStatus(b, 'CONFIRMED'),
+                ),
+                IconButton(
+                  tooltip: 'Reject booking',
+                  icon: const Icon(Icons.cancel_outlined,
+                      size: 19, color: AppColors.error),
+                  onPressed: _toggling.contains(b.id)
+                      ? null
+                      : () => _updateBookingStatus(b, 'REJECTED'),
+                ),
+              ] else if (b.status == 'CONFIRMED') ...[
+                IconButton(
+                  tooltip: 'Mark completed',
+                  icon: const Icon(Icons.task_alt_rounded,
+                      size: 19, color: AppColors.primary),
+                  onPressed: _toggling.contains(b.id)
+                      ? null
+                      : () => _updateBookingStatus(b, 'COMPLETED'),
+                ),
+                IconButton(
+                  tooltip: 'Cancel booking',
+                  icon: const Icon(Icons.block_rounded,
+                      size: 19, color: AppColors.error),
+                  onPressed: _toggling.contains(b.id)
+                      ? null
+                      : () => _updateBookingStatus(b, 'CANCELLED'),
+                ),
+              ],
+            ],
           ),
         ),
       ],
@@ -980,8 +1177,15 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
                 ],
                 _kv('Host', '${slot.ownerName} (${slot.ownerPhone})'),
                 _kv('Hourly Rate', '₹${slot.pricePerHour.toStringAsFixed(0)}/hr'),
+                _kv(
+                  'Plans & Discounts',
+                  '${slot.allowWeekly ? "Weekly (${slot.weeklyDiscountPercent.toStringAsFixed(0)}% off)" : "No Weekly"} • '
+                      '${slot.allowMonthly ? "Monthly (${slot.monthlyDiscountPercent.toStringAsFixed(0)}% off)" : "No Monthly"}',
+                ),
                 _kv('Vehicle Types',
                     slot.vehicleTypes.isEmpty ? 'Any' : slot.vehicleTypes.join(', ')),
+                if (slot.description.isNotEmpty)
+                  _kv('Description', slot.description),
                 _kv('Coordinates',
                     '${slot.latitude.toStringAsFixed(5)}, ${slot.longitude.toStringAsFixed(5)}'),
                 _kv('Bookings',
@@ -993,6 +1197,14 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
                   spacing: 10,
                   runSpacing: 10,
                   children: [
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      label: const Text('Edit Space'),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _editSlot(slot);
+                      },
+                    ),
                     OutlinedButton.icon(
                       icon: const Icon(Icons.receipt_long_outlined, size: 18),
                       label: const Text('View space bookings'),
@@ -1075,12 +1287,51 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
                 if (b.rejectedReason != null && b.rejectedReason!.isNotEmpty)
                   _kv('Decline Reason', b.rejectedReason!),
                 const SizedBox(height: 16),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text('Close'),
-                  ),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  alignment: WrapAlignment.end,
+                  children: [
+                    if (b.status == 'PENDING') ...[
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.cancel_outlined, size: 18, color: AppColors.error),
+                        label: const Text('Reject', style: TextStyle(color: AppColors.error)),
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _updateBookingStatus(b, 'REJECTED');
+                        },
+                      ),
+                      ElevatedButton.icon(
+                        icon: const Icon(Icons.check_circle_outline, size: 18),
+                        label: const Text('Confirm Booking'),
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _updateBookingStatus(b, 'CONFIRMED');
+                        },
+                      ),
+                    ] else if (b.status == 'CONFIRMED') ...[
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.block_rounded, size: 18, color: AppColors.error),
+                        label: const Text('Cancel', style: TextStyle(color: AppColors.error)),
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _updateBookingStatus(b, 'CANCELLED');
+                        },
+                      ),
+                      ElevatedButton.icon(
+                        icon: const Icon(Icons.task_alt_rounded, size: 18),
+                        label: const Text('Mark Completed'),
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _updateBookingStatus(b, 'COMPLETED');
+                        },
+                      ),
+                    ],
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('Close'),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -1114,6 +1365,319 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _EditParkingSlotDialog extends StatefulWidget {
+  final AdminParkingSlotItem slot;
+  final Future<ActionResult> Function(Map<String, dynamic> payload) onSave;
+
+  const _EditParkingSlotDialog({
+    required this.slot,
+    required this.onSave,
+  });
+
+  @override
+  State<_EditParkingSlotDialog> createState() => _EditParkingSlotDialogState();
+}
+
+class _EditParkingSlotDialogState extends State<_EditParkingSlotDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _titleCtrl;
+  late final TextEditingController _addressCtrl;
+  late final TextEditingController _descCtrl;
+  late final TextEditingController _priceCtrl;
+  late final TextEditingController _weeklyDiscCtrl;
+  late final TextEditingController _monthlyDiscCtrl;
+
+  late Set<String> _vehicleTypes;
+  late bool _allowWeekly;
+  late bool _allowMonthly;
+  late bool _isAvailable;
+  bool _saving = false;
+  String? _error;
+
+  static const _allVehicleTypes = <(String, String)>[
+    ('car', 'Car'),
+    ('bike', 'Bike'),
+    ('other', 'Other'),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _titleCtrl = TextEditingController(text: widget.slot.title);
+    _addressCtrl = TextEditingController(text: widget.slot.address);
+    _descCtrl = TextEditingController(text: widget.slot.description);
+    _priceCtrl = TextEditingController(
+      text: widget.slot.pricePerHour.toStringAsFixed(0),
+    );
+    _weeklyDiscCtrl = TextEditingController(
+      text: widget.slot.weeklyDiscountPercent.toStringAsFixed(0),
+    );
+    _monthlyDiscCtrl = TextEditingController(
+      text: widget.slot.monthlyDiscountPercent.toStringAsFixed(0),
+    );
+    _vehicleTypes = widget.slot.vehicleTypes
+        .map((e) => e.toLowerCase())
+        .where((e) => e == 'car' || e == 'bike' || e == 'other')
+        .toSet();
+    if (_vehicleTypes.isEmpty) _vehicleTypes = {'car'};
+    _allowWeekly = widget.slot.allowWeekly;
+    _allowMonthly = widget.slot.allowMonthly;
+    _isAvailable = widget.slot.isAvailable;
+  }
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _addressCtrl.dispose();
+    _descCtrl.dispose();
+    _priceCtrl.dispose();
+    _weeklyDiscCtrl.dispose();
+    _monthlyDiscCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    if (_vehicleTypes.isEmpty) {
+      setState(() => _error = 'Select at least one vehicle type.');
+      return;
+    }
+
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+
+    final payload = <String, dynamic>{
+      'title': _titleCtrl.text.trim(),
+      'address': _addressCtrl.text.trim(),
+      'description': _descCtrl.text.trim(),
+      'pricePerHour': double.parse(_priceCtrl.text.trim()),
+      'vehicleTypes': _vehicleTypes.toList(),
+      'allowWeekly': _allowWeekly,
+      'weeklyDiscountPercent': double.tryParse(_weeklyDiscCtrl.text.trim()) ?? 15,
+      'allowMonthly': _allowMonthly,
+      'monthlyDiscountPercent': double.tryParse(_monthlyDiscCtrl.text.trim()) ?? 25,
+      'isAvailable': _isAvailable,
+    };
+
+    final res = await widget.onSave(payload);
+    if (!mounted) return;
+    if (res.ok) {
+      Navigator.of(context).pop(true);
+    } else {
+      setState(() {
+        _saving = false;
+        _error = res.message;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 580),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text('Update Parking Space', style: AppTextStyles.h2),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: _saving ? null : () => Navigator.pop(context, false),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                if (_error != null) ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.errorBg,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(_error!,
+                        style: const TextStyle(color: AppColors.error, fontSize: 13)),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                TextFormField(
+                  controller: _titleCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Space Title',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (v) =>
+                      (v == null || v.trim().isEmpty) ? 'Title is required' : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _addressCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'Address',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (v) => (v == null || v.trim().length < 3)
+                      ? 'Address must be at least 3 characters'
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _priceCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(
+                    labelText: 'Hourly Price (₹)',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (v) {
+                    final parsed = double.tryParse((v ?? '').trim());
+                    if (parsed == null || parsed <= 0) {
+                      return 'Enter a valid positive hourly price';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 14),
+                const Text('Allowed Vehicle Types',
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  children: _allVehicleTypes.map((vt) {
+                    final selected = _vehicleTypes.contains(vt.$1);
+                    return FilterChip(
+                      label: Text(vt.$2),
+                      selected: selected,
+                      onSelected: (val) {
+                        setState(() {
+                          if (val) {
+                            _vehicleTypes.add(vt.$1);
+                          } else {
+                            _vehicleTypes.remove(vt.$1);
+                          }
+                        });
+                      },
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Weekly Plan', style: TextStyle(fontSize: 14)),
+                        value: _allowWeekly,
+                        onChanged: (v) => setState(() => _allowWeekly = v),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    SizedBox(
+                      width: 130,
+                      child: TextFormField(
+                        controller: _weeklyDiscCtrl,
+                        enabled: _allowWeekly,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Weekly % Off',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Monthly Plan', style: TextStyle(fontSize: 14)),
+                        value: _allowMonthly,
+                        onChanged: (v) => setState(() => _allowMonthly = v),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    SizedBox(
+                      width: 130,
+                      child: TextFormField(
+                        controller: _monthlyDiscCtrl,
+                        enabled: _allowMonthly,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Monthly % Off',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _descCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'Description / Notes (optional)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Available for Booking',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text(
+                    _isAvailable
+                        ? 'Drivers can see and book this space'
+                        : 'Hidden from driver search (paused)',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  value: _isAvailable,
+                  onChanged: (v) => setState(() => _isAvailable = v),
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: _saving ? null : () => Navigator.pop(context, false),
+                      child: const Text('Cancel'),
+                    ),
+                    const SizedBox(width: 10),
+                    ElevatedButton.icon(
+                      onPressed: _saving ? null : _submit,
+                      icon: _saving
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.save_outlined, size: 18),
+                      label: Text(_saving ? 'Saving...' : 'Save Changes'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

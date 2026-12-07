@@ -10,6 +10,7 @@ import '../presentation/parking/parking_admin_screen.dart';
 import '../presentation/parking_kyc/parking_kyc_screen.dart';
 import '../presentation/pricing/pricing_screen.dart';
 import '../presentation/reports/reports_screen.dart';
+import '../presentation/rewards/rewards_admin_screen.dart';
 import '../presentation/rides/rides_screen.dart';
 import '../presentation/stranger/stranger_screen.dart';
 import '../presentation/shell/admin_shell.dart';
@@ -69,6 +70,8 @@ class AdminRouter {
             title = 'Parking KYC Verification';
           } else if (loc.startsWith('/parking')) {
             title = 'Parking Spaces & Bookings';
+          } else if (loc.startsWith('/rewards')) {
+            title = 'Wala Rewards & Payouts';
           } else if (loc.startsWith('/reports')) {
             title = 'Trust & Safety Reports';
           } else if (loc.startsWith('/communities')) {
@@ -131,6 +134,10 @@ class AdminRouter {
           GoRoute(
             path: '/parking',
             builder: (context, state) => const ParkingAdminScreen(),
+          ),
+          GoRoute(
+            path: '/rewards',
+            builder: (context, state) => const RewardsAdminScreen(),
           ),
           GoRoute(
             path: '/reports',

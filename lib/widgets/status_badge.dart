@@ -20,6 +20,8 @@ class StatusBadge extends StatelessWidget {
       case 'RESOLVED':
       case 'CONFIRMED':
       case 'AVAILABLE':
+      case 'PAID':
+      case 'SCRATCHED':
         bg = AppColors.successBg;
         text = AppColors.success;
         break;
@@ -36,12 +38,14 @@ class StatusBadge extends StatelessWidget {
       case 'CANCELLED':
       case 'DELETED':
       case 'PAUSED':
+      case 'FAILED':
         bg = AppColors.errorBg;
         text = AppColors.error;
         break;
       case 'IN_PROGRESS':
       case 'PUBLISHED':
       case 'OCCUPIED':
+      case 'UNSCRATCHED':
         bg = AppColors.infoBg;
         text = AppColors.info;
         break;

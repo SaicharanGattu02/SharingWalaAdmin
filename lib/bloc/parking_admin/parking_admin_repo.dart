@@ -26,6 +26,12 @@ class ParkingAdminRepo {
   Future<ActionResult> toggleSlot(String id, bool isAvailable) =>
       remote.toggleParkingSlot(id, isAvailable);
 
+  Future<ActionResult> updateSlot(String id, Map<String, dynamic> data) =>
+      remote.updateParkingSlot(id, data);
+
+  Future<ActionResult> deleteSlot(String id) =>
+      remote.deleteParkingSlot(id);
+
   Future<AdminPage<AdminParkingBookingItem>> getBookings({
     int page = 1,
     int limit = 20,
@@ -40,4 +46,7 @@ class ParkingAdminRepo {
         status: status,
         slotId: slotId,
       );
+
+  Future<ActionResult> updateBookingStatus(String id, String status, {String? reason}) =>
+      remote.updateParkingBookingStatus(id, status, reason: reason);
 }

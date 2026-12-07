@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import '../../models/admin_models.dart';
 import '../../models/admin_extra_models.dart';
 import '../../models/admin_page.dart';
+import '../../models/admin_rewards_models.dart';
 import '../../services/api_client.dart';
 import '../api_config/admin_endpoints.dart';
 
@@ -100,6 +101,8 @@ abstract class AdminRemoteDataSource {
     String? status,
   });
   Future<ActionResult> toggleParkingSlot(String id, bool isAvailable);
+  Future<ActionResult> updateParkingSlot(String id, Map<String, dynamic> data);
+  Future<ActionResult> deleteParkingSlot(String id);
   Future<AdminPage<AdminParkingBookingItem>> getParkingBookings({
     int page = 1,
     int limit = 20,
@@ -107,7 +110,17 @@ abstract class AdminRemoteDataSource {
     String? status,
     String? slotId,
   });
-}
+  Future<ActionResult> updateParkingBookingStatus(String id, String status, {String? reason});
+
+  // Driver Rewards (streaks, scratch cards, Wala Wallet payouts)
+  Future<RewardsStats> getRewardsStats();
+  Future<AdminPage<AdminWalletTx>> getRewardsRedemptions({String? status, String? search, int page = 1, int limit = 20});
+  Future<ActionResult> processRewardsRedemption(String id, String status, {String? reference, String? note});
+  Future<AdminPage<AdminDriverStreak>> getRewardsStreaks({String? search, int? minStreak, int page = 1, int limit = 20});
+  Future<AdminPage<AdminScratchCard>> getRewardsScratchCards({String? status, String? search, int page = 1, int limit = 20});
+  Future<AdminPage<AdminWalletTx>> getRewardsTransactions({String? type, String? search, int page = 1, int limit = 20});
+  Future<AdminUserRewards> getUserRewards(String userId);
+  Future<ActionResult> adjustRewardsCoins({required String userId, required int coins, required String reason});}
 
 class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
   final Dio dio = ApiClient.dio;
@@ -695,5 +708,101 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
       requestedLimit: limit,
     );
   }
-}
 
+  @override
+  Future<ActionResult> updateParkingSlot(String id, Map<String, dynamic> data) =>
+      _act(
+        () => dio.patch(AdminEndpoints.parkingSlotDetails(id), data: data),
+        'Parking space updated successfully',
+      );
+
+  @override
+  Future<ActionResult> deleteParkingSlot(String id) =>
+      _act(
+        () => dio.delete(AdminEndpoints.parkingSlotDetails(id)),
+        'Parking space deleted',
+      );
+
+  @override
+  Future<ActionResult> updateParkingBookingStatus(String id, String status, {String? reason}) =>
+      _act(
+        () => dio.patch(
+          AdminEndpoints.updateParkingBookingStatus(id),
+          data: {
+            'status': status,
+            if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+          },
+        ),
+        'Booking status updated',
+      );
+
+  // ---------------------------------------------------------------- Driver Rewards
+
+  Map<String, dynamic> _pageQuery(int page, int limit, Map<String, Object?> extra) => {
+        'page': page,
+        'limit': limit,
+        for (final e in extra.entries)
+          if (e.value != null && '${e.value}'.isNotEmpty) e.key: e.value,
+      };
+
+  @override
+  Future<RewardsStats> getRewardsStats() async {
+    final res = await dio.get(AdminEndpoints.rewardsStats);
+    return RewardsStats.fromJson(Map<String, dynamic>.from(res.data['data'] as Map));
+  }
+
+  @override
+  Future<AdminPage<AdminWalletTx>> getRewardsRedemptions({String? status, String? search, int page = 1, int limit = 20}) async {
+    final res = await dio.get(AdminEndpoints.rewardsRedemptions,
+        queryParameters: _pageQuery(page, limit, {'status': status, 'search': search}));
+    return AdminPage.fromData(res.data['data'], 'redemptions', AdminWalletTx.fromJson,
+        requestedPage: page, requestedLimit: limit);
+  }
+
+  @override
+  Future<ActionResult> processRewardsRedemption(String id, String status, {String? reference, String? note}) => _act(
+        () => dio.patch(AdminEndpoints.rewardsRedemptionStatus(id), data: {
+          'status': status,
+          if (reference != null && reference.trim().isNotEmpty) 'reference': reference.trim(),
+          if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+        }),
+        'Payout updated',
+      );
+
+  @override
+  Future<AdminPage<AdminDriverStreak>> getRewardsStreaks({String? search, int? minStreak, int page = 1, int limit = 20}) async {
+    final res = await dio.get(AdminEndpoints.rewardsStreaks,
+        queryParameters: _pageQuery(page, limit, {'search': search, 'minStreak': minStreak}));
+    return AdminPage.fromData(res.data['data'], 'streaks', AdminDriverStreak.fromJson,
+        requestedPage: page, requestedLimit: limit);
+  }
+
+  @override
+  Future<AdminPage<AdminScratchCard>> getRewardsScratchCards({String? status, String? search, int page = 1, int limit = 20}) async {
+    final res = await dio.get(AdminEndpoints.rewardsScratchCards,
+        queryParameters: _pageQuery(page, limit, {'status': status, 'search': search}));
+    return AdminPage.fromData(res.data['data'], 'scratchCards', AdminScratchCard.fromJson,
+        requestedPage: page, requestedLimit: limit);
+  }
+
+  @override
+  Future<AdminPage<AdminWalletTx>> getRewardsTransactions({String? type, String? search, int page = 1, int limit = 20}) async {
+    final res = await dio.get(AdminEndpoints.rewardsTransactions,
+        queryParameters: _pageQuery(page, limit, {'type': type, 'search': search}));
+    return AdminPage.fromData(res.data['data'], 'transactions', AdminWalletTx.fromJson,
+        requestedPage: page, requestedLimit: limit);
+  }
+
+  @override
+  Future<AdminUserRewards> getUserRewards(String userId) async {
+    final res = await dio.get(AdminEndpoints.rewardsUser(userId));
+    return AdminUserRewards.fromJson(Map<String, dynamic>.from(res.data['data'] as Map));
+  }
+
+  @override
+  Future<ActionResult> adjustRewardsCoins({required String userId, required int coins, required String reason}) => _act(
+        () => dio.post(AdminEndpoints.rewardsAdjustments,
+            data: {'userId': userId, 'coins': coins, 'reason': reason.trim()}),
+        'Coins adjusted',
+      );
+}

@@ -65,6 +65,7 @@ class ParkingAdminCubit extends Cubit<ParkingAdminState> {
     int bookingsLimit = 20,
     String? bookingsSearch,
     String? bookingsStatus,
+    String? slotId,
   }) async {
     final res = await repo.toggleSlot(id, isAvailable);
     if (res.ok) {
@@ -77,6 +78,97 @@ class ParkingAdminCubit extends Cubit<ParkingAdminState> {
         bookingsLimit: bookingsLimit,
         bookingsSearch: bookingsSearch,
         bookingsStatus: bookingsStatus,
+        slotId: slotId,
+      );
+    }
+    return res;
+  }
+
+  Future<ActionResult> updateSlot(
+    String id,
+    Map<String, dynamic> data, {
+    int slotsPage = 1,
+    int slotsLimit = 20,
+    String? slotsSearch,
+    String? slotsStatus,
+    int bookingsPage = 1,
+    int bookingsLimit = 20,
+    String? bookingsSearch,
+    String? bookingsStatus,
+    String? slotId,
+  }) async {
+    final res = await repo.updateSlot(id, data);
+    if (res.ok) {
+      await fetchAll(
+        slotsPage: slotsPage,
+        slotsLimit: slotsLimit,
+        slotsSearch: slotsSearch,
+        slotsStatus: slotsStatus,
+        bookingsPage: bookingsPage,
+        bookingsLimit: bookingsLimit,
+        bookingsSearch: bookingsSearch,
+        bookingsStatus: bookingsStatus,
+        slotId: slotId,
+      );
+    }
+    return res;
+  }
+
+  Future<ActionResult> deleteSlot(
+    String id, {
+    int slotsPage = 1,
+    int slotsLimit = 20,
+    String? slotsSearch,
+    String? slotsStatus,
+    int bookingsPage = 1,
+    int bookingsLimit = 20,
+    String? bookingsSearch,
+    String? bookingsStatus,
+    String? slotId,
+  }) async {
+    final res = await repo.deleteSlot(id);
+    if (res.ok) {
+      await fetchAll(
+        slotsPage: slotsPage,
+        slotsLimit: slotsLimit,
+        slotsSearch: slotsSearch,
+        slotsStatus: slotsStatus,
+        bookingsPage: bookingsPage,
+        bookingsLimit: bookingsLimit,
+        bookingsSearch: bookingsSearch,
+        bookingsStatus: bookingsStatus,
+        slotId: slotId,
+      );
+    }
+    return res;
+  }
+
+  Future<ActionResult> updateBookingStatus(
+    String id,
+    String status, {
+    String? reason,
+    int slotsPage = 1,
+    int slotsLimit = 20,
+    String? slotsSearch,
+    String? slotsStatus,
+    int bookingsPage = 1,
+    int bookingsLimit = 20,
+    String? bookingsSearch,
+    String? bookingsStatus,
+    String? slotId,
+  }) async {
+    final res = await repo.updateBookingStatus(id, status, reason: reason);
+    if (res.ok) {
+      await fetchAll(
+        slotsPage: slotsPage,
+        slotsLimit: slotsLimit,
+        slotsSearch: slotsSearch,
+        slotsStatus: slotsStatus,
+        bookingsPage: bookingsPage,
+        bookingsLimit: bookingsLimit,
+        bookingsSearch: bookingsSearch,
+        bookingsStatus: bookingsStatus,
+        slotId: slotId,
       );
     }
     return res;

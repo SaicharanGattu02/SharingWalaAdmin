@@ -22,6 +22,8 @@ import 'bloc/parking_admin/parking_admin_repo.dart';
 import 'bloc/pricing/pricing_cubit.dart';
 import 'bloc/pricing/pricing_repo.dart';
 import 'bloc/reports/reports_cubit.dart';
+import 'bloc/rewards/rewards_admin_repo.dart';
+import 'bloc/rewards/rewards_stats_cubit.dart';
 import 'bloc/reports/reports_repo.dart';
 import 'bloc/rides/rides_cubit.dart';
 import 'bloc/rides/rides_repo.dart';
@@ -62,6 +64,7 @@ class StateInjector extends StatelessWidget {
         RepositoryProvider(create: (_) => StrangerRepo(remoteDataSource: remoteDataSource)),
         RepositoryProvider(create: (_) => BikersAdminRepo(remoteDataSource: remoteDataSource)),
         RepositoryProvider(create: (_) => ParkingAdminRepo(remote: remoteDataSource)),
+        RepositoryProvider(create: (_) => RewardsAdminRepo(remoteDataSource: remoteDataSource)),
       ],
       child: MultiBlocProvider(
         providers: [
@@ -82,6 +85,7 @@ class StateInjector extends StatelessWidget {
           BlocProvider(create: (ctx) => StrangerCubit(repo: ctx.read<StrangerRepo>())),
           BlocProvider(create: (ctx) => BikersAdminCubit(repo: ctx.read<BikersAdminRepo>())),
           BlocProvider(create: (ctx) => ParkingAdminCubit(repo: ctx.read<ParkingAdminRepo>())),
+          BlocProvider(create: (ctx) => RewardsStatsCubit(repo: ctx.read<RewardsAdminRepo>())),
         ],
         child: child,
       ),

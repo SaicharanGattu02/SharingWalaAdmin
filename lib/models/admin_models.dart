@@ -1243,10 +1243,15 @@ class AdminParkingSlotItem {
   final String id;
   final String title;
   final String address;
+  final String description;
   final double latitude;
   final double longitude;
   final List<String> vehicleTypes;
   final double pricePerHour;
+  final bool allowWeekly;
+  final double weeklyDiscountPercent;
+  final bool allowMonthly;
+  final double monthlyDiscountPercent;
   final bool isAvailable;
   final bool occupiedNow;
   final int activeBookingCount;
@@ -1264,10 +1269,15 @@ class AdminParkingSlotItem {
     required this.id,
     required this.title,
     required this.address,
+    this.description = '',
     required this.latitude,
     required this.longitude,
     required this.vehicleTypes,
     required this.pricePerHour,
+    this.allowWeekly = true,
+    this.weeklyDiscountPercent = 15,
+    this.allowMonthly = true,
+    this.monthlyDiscountPercent = 25,
     required this.isAvailable,
     required this.occupiedNow,
     required this.activeBookingCount,
@@ -1295,10 +1305,15 @@ class AdminParkingSlotItem {
       id: json['id']?.toString() ?? '',
       title: json['title']?.toString() ?? 'Parking Space',
       address: json['address']?.toString() ?? '',
+      description: json['description']?.toString() ?? '',
       latitude: _toDouble(json['latitude']),
       longitude: _toDouble(json['longitude']),
       vehicleTypes: rawVehicles,
       pricePerHour: _toDouble(json['pricePerHour']),
+      allowWeekly: json['allowWeekly'] != false,
+      weeklyDiscountPercent: _toDouble(json['weeklyDiscountPercent'], 15),
+      allowMonthly: json['allowMonthly'] != false,
+      monthlyDiscountPercent: _toDouble(json['monthlyDiscountPercent'], 25),
       isAvailable: json['isAvailable'] != false,
       occupiedNow: json['occupiedNow'] == true,
       activeBookingCount: _toInt(json['activeBookingCount']),

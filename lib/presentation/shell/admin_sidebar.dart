@@ -141,6 +141,13 @@ class AdminSidebar extends StatelessWidget {
         route: '/parking',
         description: 'Monitor listed parking spaces, live occupancy and bookings',
       ),
+      AdminSidebarItem(
+        title: 'Wala Rewards',
+        icon: Icons.redeem_outlined,
+        activeIcon: Icons.redeem_rounded,
+        route: '/rewards',
+        description: 'Driver streaks, scratch cards, wallets and payouts',
+      ),
     ]),
     AdminSidebarSection('SAFETY', [
       AdminSidebarItem(

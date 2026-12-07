@@ -87,11 +87,23 @@ class AdminEndpoints {
   static String bikerTripDetails(String id) => '$baseUrl/bikers/trips/$id';
   static String bikerTripStatus(String id) => '$baseUrl/bikers/trips/$id/status';
 
+  // Driver Rewards (Streaks, Scratch Cards, Wala Wallet payouts)
+  static const String rewardsStats = '$baseUrl/rewards/stats';
+  static const String rewardsRedemptions = '$baseUrl/rewards/redemptions';
+  static String rewardsRedemptionStatus(String id) => '$baseUrl/rewards/redemptions/$id/status';
+  static const String rewardsStreaks = '$baseUrl/rewards/streaks';
+  static const String rewardsScratchCards = '$baseUrl/rewards/scratch-cards';
+  static const String rewardsTransactions = '$baseUrl/rewards/transactions';
+  static String rewardsUser(String userId) => '$baseUrl/rewards/users/$userId';
+  static const String rewardsAdjustments = '$baseUrl/rewards/adjustments';
+
   // Parking Spaces & Bookings Monitoring
   static const String parkingStats = '$baseUrl/parking/stats';
   static const String parkingSlots = '$baseUrl/parking/slots';
+  static String parkingSlotDetails(String id) => '$baseUrl/parking/slots/$id';
   static String toggleParkingSlot(String id) => '$baseUrl/parking/slots/$id/availability';
   static const String parkingBookings = '$baseUrl/parking/bookings';
+  static String updateParkingBookingStatus(String id) => '$baseUrl/parking/bookings/$id/status';
 
   // Admin Notifications (Pending KYC Alerts)
   static const String notifications = '$baseUrl/notifications';
