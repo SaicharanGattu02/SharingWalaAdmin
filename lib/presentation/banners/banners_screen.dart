@@ -1,3 +1,5 @@
+import 'festival_dialog.dart';
+import 'marker_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../bloc/banners/banners_cubit.dart';
@@ -108,10 +110,25 @@ class _BannersScreenState extends State<BannersScreen> {
         padding: const EdgeInsets.all(24),
         child: Column(
           children: [
-            Row(
+            Wrap(
+              spacing: 12, runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text('Hero Carousel & Promotional Banners', style: AppTextStyles.h3),
-                const Spacer(),
+                Text('Banners & themes', style: AppTextStyles.h3),
+                OutlinedButton.icon(
+                  onPressed: () => showDialog<void>(
+                    context: context, builder: (_) => const FestivalDialog(),
+                  ),
+                  icon: const Icon(Icons.palette_outlined),
+                  label: const Text('Festival theme'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => showDialog<void>(
+                    context: context, builder: (_) => const MarkerDialog(),
+                  ),
+                  icon: const Icon(Icons.navigation_outlined),
+                  label: const Text('Live trip icons'),
+                ),
                 ElevatedButton.icon(
                   onPressed: _showCreateBannerDialog,
                   icon: const Icon(Icons.add, size: 18),

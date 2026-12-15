@@ -1,3 +1,5 @@
+import 'bloc/festival/festival_cubit.dart';
+import 'bloc/festival/festival_repo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'bloc/auth/admin_auth_cubit.dart';
@@ -59,6 +61,7 @@ class StateInjector extends StatelessWidget {
         RepositoryProvider(create: (_) => ReportsRepo(remoteDataSource: remoteDataSource)),
         RepositoryProvider(create: (_) => CommunitiesRepo(remoteDataSource: remoteDataSource)),
         RepositoryProvider(create: (_) => PricingRepo(remoteDataSource: remoteDataSource)),
+        RepositoryProvider(create: (_) => FestivalRepo(remoteDataSource: remoteDataSource)),
         RepositoryProvider(create: (_) => BannersRepo(remoteDataSource: remoteDataSource)),
         RepositoryProvider(create: (_) => StaffRepo(remoteDataSource: remoteDataSource)),
         RepositoryProvider(create: (_) => StrangerRepo(remoteDataSource: remoteDataSource)),
@@ -80,6 +83,7 @@ class StateInjector extends StatelessWidget {
           BlocProvider(create: (ctx) => ReportsCubit(repo: ctx.read<ReportsRepo>())),
           BlocProvider(create: (ctx) => CommunitiesCubit(repo: ctx.read<CommunitiesRepo>())),
           BlocProvider(create: (ctx) => PricingCubit(repo: ctx.read<PricingRepo>())),
+          BlocProvider(create: (ctx) => FestivalCubit(repo: ctx.read<FestivalRepo>())),
           BlocProvider(create: (ctx) => BannersCubit(repo: ctx.read<BannersRepo>())),
           BlocProvider(create: (ctx) => StaffCubit(repo: ctx.read<StaffRepo>())),
           BlocProvider(create: (ctx) => StrangerCubit(repo: ctx.read<StrangerRepo>())),

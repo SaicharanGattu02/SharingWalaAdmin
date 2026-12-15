@@ -61,6 +61,7 @@ class AdminEndpoints {
   static String pricingRuleDetails(String id) => '$baseUrl/pricing-rules/$id';
 
   // Banners
+  static const String festival = '$baseUrl/festival';
   static const String banners = '$baseUrl/banners';
   static String bannerDetails(String id) => '$baseUrl/banners/$id';
 

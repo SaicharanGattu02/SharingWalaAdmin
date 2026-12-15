@@ -28,6 +28,8 @@ abstract class AdminRemoteDataSource {
   Future<bool> createCommunity(Map<String, dynamic> data);
   Future<List<AdminPricingRuleItem>> getPricingRules();
   Future<bool> updatePricingRule(String id, Map<String, dynamic> data);
+  Future<Map<String,dynamic>> getFestival();
+  Future<void> saveFestival(Map<String,dynamic> data);
   Future<List<AdminBannerItem>> getBanners();
   Future<bool> createBanner(Map<String, dynamic> data);
   Future<bool> updateBanner(String id, Map<String, dynamic> data);
@@ -330,6 +332,17 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
   Future<bool> updatePricingRule(String id, Map<String, dynamic> data) async {
     final response = await dio.put(AdminEndpoints.pricingRuleDetails(id), data: data);
     return response.statusCode == 200;
+  }
+
+  @override
+  Future<Map<String,dynamic>> getFestival() async {
+    final response = await dio.get(AdminEndpoints.festival);
+    return response.data['data'] as Map<String,dynamic>;
+  }
+
+  @override
+  Future<void> saveFestival(Map<String,dynamic> data) async {
+    await dio.put(AdminEndpoints.festival, data: data);
   }
 
   @override
