@@ -9,13 +9,45 @@ class DashboardCubit extends Cubit<DashboardState> {
   DashboardCubit({required this.repo}) : super(DashboardInitial());
 
   Future<void> fetchDashboardStats() async {
-    emit(DashboardLoading());
+    final previous = state;
+    if (isClosed ||
+        previous is DashboardLoading ||
+        (previous is DashboardLoaded && previous.refreshing)) {
+      return;
+    }
+    emit(
+      previous is DashboardLoaded
+          ? DashboardLoaded(
+              stats: previous.stats,
+              updated: previous.updated,
+              refreshing: true,
+              warning: previous.warning,
+            )
+          : DashboardLoading(),
+    );
     try {
       final stats = await repo.getStats();
-      emit(DashboardLoaded(stats: stats));
+      if (!isClosed) emit(DashboardLoaded(stats: stats));
     } catch (e) {
-      emit(DashboardError(ActionResult.fromError(e, 'Could not load data. Pull down or tap Retry.').message));
+      if (isClosed) return;
+      if (previous is DashboardLoaded) {
+        emit(
+          DashboardLoaded(
+            stats: previous.stats,
+            updated: previous.updated,
+            warning: 'Refresh failed. Showing the last available counts.',
+          ),
+        );
+        return;
+      }
+      emit(
+        DashboardError(
+          ActionResult.fromError(
+            e,
+            'Could not load data. Pull down or tap Retry.',
+          ).message,
+        ),
+      );
     }
   }
 }
-

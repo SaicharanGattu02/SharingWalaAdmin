@@ -133,6 +133,7 @@ class AdminLoginStepResult {
 // ==============================================================================
 
 class DashboardStats {
+  final int? unresolvedSos, pendingParking, inProgress, approvedDrivers;
   final int totalUsers;
   final int activeUsers;
   final int suspendedUsers;
@@ -147,6 +148,7 @@ class DashboardStats {
   final int totalCommunities;
 
   DashboardStats({
+    this.unresolvedSos, this.pendingParking, this.inProgress, this.approvedDrivers,
     required this.totalUsers,
     required this.activeUsers,
     required this.suspendedUsers,
@@ -170,7 +172,12 @@ class DashboardStats {
     final trust = json['trustAndSafety'] as Map<String, dynamic>? ?? {};
     final comms = json['communities'] as Map<String, dynamic>? ?? {};
 
+    int? optional(dynamic value) => value is int && value >= 0 ? value : null;
     return DashboardStats(
+      unresolvedSos: optional(trust['unresolvedSos']),
+      pendingParking: optional(json['parking']?['pendingVerification']),
+      inProgress: optional(rides['inProgress']),
+      approvedDrivers: optional(drivers['approved']),
       totalUsers: _toInt(users['total']),
       activeUsers: _toInt(users['active']),
       suspendedUsers: _toInt(users['suspended']),

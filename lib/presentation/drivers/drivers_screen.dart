@@ -14,7 +14,8 @@ import '../../widgets/responsive_layout.dart';
 import '../../widgets/status_badge.dart';
 
 class DriversScreen extends StatefulWidget {
-  const DriversScreen({super.key});
+  final String? initialStatus;
+  const DriversScreen({super.key, this.initialStatus});
 
   @override
   State<DriversScreen> createState() => _DriversScreenState();
@@ -43,12 +44,13 @@ class _DriversScreenState extends State<DriversScreen> with SingleTickerProvider
     super.initState();
     // Coming back to this page keeps the tab and search the admin had.
     final cubit = context.read<DriversCubit>();
+    final preset = _tabs.indexWhere((entry) => entry.$1 == widget.initialStatus);
     final savedIndex = _tabs.indexWhere((t) => t.$1 == (cubit.status ?? 'ALL'));
-    _search = cubit.search ?? '';
+    _search = preset < 0 ? cubit.search ?? '' : '';
     _tabController = TabController(
       length: _tabs.length,
       vsync: this,
-      initialIndex: cubit.status == null && cubit.search == null ? 0 : (savedIndex < 0 ? 0 : savedIndex),
+      initialIndex: preset >= 0 ? preset : cubit.status == null && cubit.search == null ? 0 : (savedIndex < 0 ? 0 : savedIndex),
     );
     _tabController.addListener(() {
       if (!_tabController.indexIsChanging) {

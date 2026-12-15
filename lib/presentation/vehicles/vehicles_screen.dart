@@ -13,7 +13,8 @@ import '../../widgets/responsive_layout.dart';
 import '../../widgets/status_badge.dart';
 
 class VehiclesScreen extends StatefulWidget {
-  const VehiclesScreen({super.key});
+  final String? initialStatus;
+  const VehiclesScreen({super.key, this.initialStatus});
 
   @override
   State<VehiclesScreen> createState() => _VehiclesScreenState();
@@ -27,6 +28,7 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialStatus == 'PENDING') _selectedStatus = 'PENDING';
     _fetch();
   }
 

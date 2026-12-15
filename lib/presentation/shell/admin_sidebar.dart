@@ -167,11 +167,11 @@ class AdminSidebar extends StatelessWidget {
         description: 'Per-km rates and contribution caps',
       ),
       AdminSidebarItem(
-        title: 'Banners',
+        title: 'Banners & themes',
         icon: Icons.view_carousel_outlined,
         activeIcon: Icons.view_carousel_rounded,
         route: '/banners',
-        description: 'Promotional banners shown in the app',
+        description: 'Manage promotions and festival themes',
       ),
       AdminSidebarItem(
         title: 'Staff & Audit Log',

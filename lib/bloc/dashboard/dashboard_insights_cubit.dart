@@ -11,7 +11,12 @@ class DashboardInsightsState extends Equatable {
   final DashboardActivity? activity;
   final String? error;
 
-  const DashboardInsightsState({this.loading = false, this.charts, this.activity, this.error});
+  const DashboardInsightsState({
+    this.loading = false,
+    this.charts,
+    this.activity,
+    this.error,
+  });
 
   @override
   List<Object?> get props => [loading, charts, activity, error];
@@ -20,23 +25,50 @@ class DashboardInsightsState extends Equatable {
 class DashboardInsightsCubit extends Cubit<DashboardInsightsState> {
   final DashboardRepo repo;
 
-  DashboardInsightsCubit({required this.repo}) : super(const DashboardInsightsState());
+  DashboardInsightsCubit({required this.repo})
+    : super(const DashboardInsightsState());
 
   Future<void> load() async {
-    emit(DashboardInsightsState(loading: true, charts: state.charts, activity: state.activity));
+    if (isClosed || state.loading) return;
+    emit(
+      DashboardInsightsState(
+        loading: true,
+        charts: state.charts,
+        activity: state.activity,
+      ),
+    );
     DashboardCharts? charts;
     DashboardActivity? activity;
     String? error;
     await Future.wait([
       repo.getCharts().then((c) => charts = c).catchError((e) {
         error = ActionResult.fromError(e, 'Could not load charts.').message;
-        return DashboardCharts(rideTrends: const [], userGrowth: const [], modeDistribution: const []);
+        return DashboardCharts(
+          rideTrends: const [],
+          userGrowth: const [],
+          modeDistribution: const [],
+        );
       }),
       repo.getActivity().then((a) => activity = a).catchError((e) {
-        error ??= ActionResult.fromError(e, 'Could not load recent activity.').message;
-        return DashboardActivity(recentLogs: const [], pendingDrivers: const [], openReports: const []);
+        error ??= ActionResult.fromError(
+          e,
+          'Could not load recent activity.',
+        ).message;
+        return DashboardActivity(
+          recentLogs: const [],
+          pendingDrivers: const [],
+          openReports: const [],
+        );
       }),
     ]);
-    emit(DashboardInsightsState(charts: charts, activity: activity, error: error));
+    if (!isClosed) {
+      emit(
+        DashboardInsightsState(
+          charts: charts,
+          activity: activity,
+          error: error,
+        ),
+      );
+    }
   }
 }

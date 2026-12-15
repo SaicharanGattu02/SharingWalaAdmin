@@ -17,7 +17,8 @@ import '../../widgets/status_badge.dart';
 import 'widgets/ride_details_dialog.dart';
 
 class RidesScreen extends StatefulWidget {
-  const RidesScreen({super.key});
+  final String? initialStatus;
+  const RidesScreen({super.key, this.initialStatus});
 
   @override
   State<RidesScreen> createState() => _RidesScreenState();
@@ -46,8 +47,9 @@ class _RidesScreenState extends State<RidesScreen> {
     super.initState();
     // Restore the filters the cubit remembers (e.g. coming back to this tab).
     final cubit = context.read<RidesCubit>();
-    _selectedStatus = cubit.status ?? 'ALL';
-    _searchController.text = cubit.search ?? '';
+    final preset = _statusFilters.any((entry) => entry.$1 == widget.initialStatus) ? widget.initialStatus : null;
+    _selectedStatus = preset ?? cubit.status ?? 'ALL';
+    _searchController.text = preset == null ? cubit.search ?? '' : '';
     _fetch();
   }
 

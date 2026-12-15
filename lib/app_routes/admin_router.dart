@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:go_router/go_router.dart';
 import '../presentation/auth/admin_login_screen.dart';
 import '../presentation/banners/banners_screen.dart';
@@ -77,7 +78,7 @@ class AdminRouter {
           } else if (loc.startsWith('/pricing')) {
             title = 'Pricing Rules & Caps';
           } else if (loc.startsWith('/banners')) {
-            title = 'Promotional Banners';
+            title = 'Banners & themes';
           } else if (loc.startsWith('/staff')) {
             title = 'Staff Management & Audit';
           }
@@ -103,19 +104,19 @@ class AdminRouter {
           ),
           GoRoute(
             path: '/drivers',
-            builder: (context, state) => const DriversScreen(),
+            builder: (context, state) => DriversScreen(key: ValueKey(state.uri.toString()), initialStatus: state.uri.queryParameters['status']),
           ),
           GoRoute(
             path: '/parking-kyc',
-            builder: (context, state) => const ParkingKycScreen(),
+            builder: (context, state) => ParkingKycScreen(key: ValueKey(state.uri.toString()), initialStatus: state.uri.queryParameters['status']),
           ),
           GoRoute(
             path: '/vehicles',
-            builder: (context, state) => const VehiclesScreen(),
+            builder: (context, state) => VehiclesScreen(key: ValueKey(state.uri.toString()), initialStatus: state.uri.queryParameters['status']),
           ),
           GoRoute(
             path: '/rides',
-            builder: (context, state) => const RidesScreen(),
+            builder: (context, state) => RidesScreen(key: ValueKey(state.uri.toString()), initialStatus: state.uri.queryParameters['status']),
           ),
           GoRoute(
             path: '/bookings',

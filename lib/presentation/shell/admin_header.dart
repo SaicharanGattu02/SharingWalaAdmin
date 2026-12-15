@@ -12,6 +12,7 @@ import '../../services/admin_auth_service.dart';
 import '../../services/api_client.dart';
 import '../../widgets/responsive_layout.dart';
 import 'admin_sidebar.dart';
+import 'admin_search.dart';
 import 'widgets/change_password_dialog.dart';
 
 class AdminHeader extends StatelessWidget implements PreferredSizeWidget {
@@ -81,6 +82,7 @@ class AdminHeader extends StatelessWidget implements PreferredSizeWidget {
               ],
             ),
           ),
+          IconButton(tooltip:'Find a page or task',onPressed:()=>AdminSearch.open(context),icon:const Icon(Icons.search_rounded)),
           const _AdminNotificationBell(),
           const SizedBox(width: 8),
           BlocBuilder<AdminAuthCubit, AdminAuthState>(

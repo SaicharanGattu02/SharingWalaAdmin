@@ -14,10 +14,18 @@ class DashboardLoading extends DashboardState {}
 
 class DashboardLoaded extends DashboardState {
   final DashboardStats stats;
-  const DashboardLoaded({required this.stats});
+  final DateTime updated;
+  final bool refreshing;
+  final String? warning;
+  DashboardLoaded({
+    required this.stats,
+    DateTime? updated,
+    this.refreshing = false,
+    this.warning,
+  }) : updated = updated ?? DateTime.now();
 
   @override
-  List<Object?> get props => [stats];
+  List<Object?> get props => [stats, updated, refreshing, warning];
 }
 
 class DashboardError extends DashboardState {
@@ -27,4 +35,3 @@ class DashboardError extends DashboardState {
   @override
   List<Object?> get props => [message];
 }
-

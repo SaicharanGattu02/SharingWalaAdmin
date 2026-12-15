@@ -1,405 +1,392 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import '../../bloc/dashboard/dashboard_cubit.dart';
 import '../../bloc/dashboard/dashboard_insights_cubit.dart';
 import '../../bloc/dashboard/dashboard_state.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_text_styles.dart';
 import '../../widgets/empty_state.dart';
-import '../../widgets/responsive_layout.dart';
-import '../../widgets/stat_card.dart';
 import 'widgets/dashboard_insights_section.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
-
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> {
+class _DashboardScreenState extends State<DashboardScreen>
+    with WidgetsBindingObserver {
+  Timer? timer;
+  bool auto = true;
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _refresh();
+    _schedule();
   }
 
-  /// Reloads the KPI cards and the charts / activity together.
-  Future<void> _refresh() => Future.wait([
-        context.read<DashboardCubit>().fetchDashboardStats(),
-        context.read<DashboardInsightsCubit>().load(),
-      ]);
+  void _schedule() {
+    timer?.cancel();
+    if (auto) {
+      timer = Timer.periodic(const Duration(minutes: 1), (_) {
+        if (ModalRoute.of(context)?.isCurrent == true &&
+            WidgetsBinding.instance.lifecycleState ==
+                AppLifecycleState.resumed) {
+          context.read<DashboardCubit>().fetchDashboardStats();
+        }
+      });
+    }
+  }
 
   @override
-  Widget build(BuildContext context) {
-    return BlocBuilder<DashboardCubit, DashboardState>(
-      builder: (context, state) {
-        if (state is DashboardLoading) {
-          return const Center(child: CircularProgressIndicator(color: AppColors.primary));
-        }
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (auto &&
+        state == AppLifecycleState.resumed &&
+        ModalRoute.of(context)?.isCurrent == true) {
+      context.read<DashboardCubit>().fetchDashboardStats();
+    }
+  }
 
-        if (state is DashboardError) {
-          return EmptyState(
-            title: 'Failed to load dashboard',
-            message: state.message,
-            onRetry: _refresh,
-          );
-        }
+  @override
+  void dispose() {
+    timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
-        if (state is DashboardLoaded) {
-          final stats = state.stats;
-          final isMobile = ResponsiveLayout.isMobile(context);
-          final isTablet = ResponsiveLayout.isTablet(context);
+  Future<void> _refresh() async {
+    await Future.wait([
+      context.read<DashboardCubit>().fetchDashboardStats(),
+      context.read<DashboardInsightsCubit>().load(),
+    ]);
+  }
 
-          int crossAxisCount = 4;
-          if (isMobile) {
-            crossAxisCount = 1;
-          } else if (isTablet) {
-            crossAxisCount = 2;
-          }
-
-          return RefreshIndicator(
-            onRefresh: _refresh,
-            child: SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(24),
+  @override
+  Widget build(
+    BuildContext context,
+  ) => BlocBuilder<DashboardCubit, DashboardState>(
+    builder: (context, state) {
+      if (state is DashboardError) {
+        return EmptyState(
+          title: 'Dashboard unavailable',
+          message: state.message,
+          onRetry: _refresh,
+        );
+      }
+      if (state is! DashboardLoaded) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      final s = state.stats;
+      final number = NumberFormat.decimalPattern('en_IN');
+      Widget tile(
+        String route,
+        String name,
+        int? value,
+        IconData icon,
+        String detail, {
+        bool urgent = false,
+      }) {
+        final alert = urgent && (value ?? 0) > 0;
+        final color = alert ? AppColors.error : AppColors.primaryDark;
+        return Material(
+          color: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(
+              color: alert ? AppColors.error : AppColors.lightBorder,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => context.go(route),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Welcome Banner with SharingWala Yellow Accent
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: AppColors.darkBg,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFF334155)),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.primary,
-                                      borderRadius: BorderRadius.circular(20),
-                                    ),
-                                    child: const Text(
-                                      'LIVE PLATFORM RADAR',
-                                      style: TextStyle(
-                                        color: Color(0xFF0F172A),
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  const Text(
-                                    'Real-Time Synced',
-                                    style: TextStyle(color: Colors.white60, fontSize: 12),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                'SharingWala Operational Intelligence',
-                                style: AppTextStyles.h2.copyWith(color: Colors.white),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                'Monitor ride matches, commuter verifications, fuel cost-sharing, and trust & safety tickets.',
-                                style: AppTextStyles.subtitle.copyWith(color: AppColors.textLightMuted),
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (!isMobile) ...[
-                          const SizedBox(width: 24),
-                          Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            child: const Icon(Icons.bolt, size: 48, color: AppColors.primary),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Live SOS Alert Quick-Access Card
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 24),
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                    decoration: BoxDecoration(
-                      color: Colors.red.shade50,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: Colors.red.shade200),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: Colors.red.shade100,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(Icons.emergency_rounded, color: Colors.red, size: 24),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                '24/7 Real-Time Emergency SOS Dispatch Command',
-                                style: TextStyle(fontWeight: FontWeight.bold, color: Colors.red, fontSize: 14),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'Active beacons immediately sync passenger live GPS coordinates, vehicle details & 112 dispatch tools.',
-                                style: TextStyle(color: Colors.red.shade900, fontSize: 12),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.red,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          ),
-                          icon: const Icon(Icons.shield_outlined, size: 16),
-                          label: const Text('Open Radar', style: TextStyle(fontWeight: FontWeight.bold)),
-                          onPressed: () => context.go('/sos'),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // Metric Stat Cards Grid
-                  GridView.count(
-                    crossAxisCount: crossAxisCount,
-                    crossAxisSpacing: 16,
-                    mainAxisSpacing: 16,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    childAspectRatio: isMobile ? 2.5 : 1.4,
-                    children: [
-                      StatCard(
-                        title: 'Total Commuters',
-                        value: stats.totalUsers.toString(),
-                        subtitle: '${stats.activeUsers} active on network',
-                        icon: Icons.people_outline,
-                        iconColor: const Color(0xFF3B82F6),
-                        trend: '+14% MoM',
-                        onTap: () => context.go('/users'),
-                      ),
-                      StatCard(
-                        title: 'Verified Drivers',
-                        value: stats.totalDrivers.toString(),
-                        subtitle: '${stats.pendingDrivers} awaiting license check',
-                        icon: Icons.verified_user_outlined,
-                        iconColor: AppColors.warning,
-                        iconBgColor: AppColors.warningBg,
-                        trend: '${stats.pendingDrivers} Pending',
-                        isTrendPositive: stats.pendingDrivers == 0,
-                        onTap: () => context.go('/drivers'),
-                      ),
-                      StatCard(
-                        title: 'Active Rides',
-                        value: stats.activeRides.toString(),
-                        subtitle: '${stats.completedRides} completed trips',
-                        icon: Icons.directions_car_outlined,
-                        iconColor: AppColors.success,
-                        iconBgColor: AppColors.successBg,
-                        trend: 'Live Now',
-                        onTap: () => context.go('/rides'),
-                      ),
-                      StatCard(
-                        title: 'Open Safety Reports',
-                        value: stats.openReports.toString(),
-                        subtitle: 'Trust & safety incidents',
-                        icon: Icons.security_outlined,
-                        iconColor: AppColors.error,
-                        iconBgColor: AppColors.errorBg,
-                        trend: stats.openReports > 0 ? 'Requires Action' : 'Clear',
-                        isTrendPositive: stats.openReports == 0,
-                        onTap: () => context.go('/reports'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Secondary Stats Row
                   Row(
                     children: [
+                      CircleAvatar(
+                        radius: 18,
+                        backgroundColor: alert
+                            ? AppColors.errorBg
+                            : AppColors.primarySoft,
+                        child: Icon(icon, color: color, size: 19),
+                      ),
+                      const SizedBox(width: 10),
                       Expanded(
-                        child: StatCard(
-                          title: 'Total Bookings',
-                          value: stats.totalBookings.toString(),
-                          subtitle: 'Passenger confirmed seats',
-                          icon: Icons.confirmation_number_outlined,
-                          iconColor: const Color(0xFF8B5CF6),
-                          onTap: () => context.go('/rides'),
+                        child: Text(
+                          name,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                       ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: StatCard(
-                          title: 'Vehicles on Grid',
-                          value: stats.totalVehicles.toString(),
-                          subtitle: '${stats.pendingVehicles} verification queued',
-                          icon: Icons.two_wheeler_outlined,
-                          iconColor: const Color(0xFFEC4899),
-                          onTap: () => context.go('/vehicles'),
-                        ),
+                      const Icon(
+                        Icons.arrow_outward_rounded,
+                        size: 16,
+                        color: AppColors.textMuted,
                       ),
-                      if (!isMobile) ...[
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: StatCard(
-                            title: 'Active Communities',
-                            value: stats.totalCommunities.toString(),
-                            subtitle: 'Corporate & campus networks',
-                            icon: Icons.corporate_fare_outlined,
-                            iconColor: const Color(0xFF14B8A6),
-                            onTap: () => context.go('/communities'),
-                          ),
-                        ),
-                      ],
                     ],
                   ),
-                  const SizedBox(height: 32),
-
-                  // Charts + recent activity
-                  const DashboardInsightsSection(),
-                  const SizedBox(height: 32),
-
-                  // Quick Action Hub
-                  Text('Operational Action Hub', style: AppTextStyles.h3),
                   const SizedBox(height: 12),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        children: [
-                          _buildActionTile(
-                            context,
-                            icon: Icons.emergency_rounded,
-                            iconColor: Colors.red,
-                            title: 'Emergency SOS Radar & Dispatch',
-                            subtitle: 'Monitor active SOS alerts, passenger coordinates & dispatch hotlines',
-                            count: 0,
-                            route: '/sos',
-                          ),
-                          const Divider(),
-                          _buildActionTile(
-                            context,
-                            icon: Icons.verified_user,
-                            iconColor: AppColors.warning,
-                            title: 'Driver License Approvals',
-                            subtitle: 'Review pending driver licenses and documents',
-                            count: stats.pendingDrivers,
-                            route: '/drivers',
-                          ),
-                          const Divider(),
-                          _buildActionTile(
-                            context,
-                            icon: Icons.security,
-                            iconColor: AppColors.error,
-                            title: 'Safety Incident Reports',
-                            subtitle: 'Resolve customer disputes and conduct investigations',
-                            count: stats.openReports,
-                            route: '/reports',
-                          ),
-                          const Divider(),
-                          _buildActionTile(
-                            context,
-                            icon: Icons.directions_car,
-                            iconColor: AppColors.info,
-                            title: 'Vehicle RC Cards & Insurance',
-                            subtitle: 'Audit vehicle capacities and compliance',
-                            count: stats.pendingVehicles,
-                            route: '/vehicles',
-                          ),
-                          const Divider(),
-                          _buildActionTile(
-                            context,
-                            icon: Icons.explore,
-                            iconColor: const Color(0xFF10B981),
-                            title: 'Stranger Section Moderation',
-                            subtitle: 'Moderate co-travel trips, meetups, travel plans & creator reels',
-                            count: 0,
-                            route: '/stranger',
-                          ),
-                        ],
-                      ),
+                  Text(
+                    value == null ? 'Unavailable' : number.format(value),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: value == null ? 18 : 26,
+                      color: alert ? color : AppColors.textDark,
+                    ),
+                  ),
+                  Text(
+                    detail,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textMuted,
                     ),
                   ),
                 ],
               ),
             ),
-          );
-        }
+          ),
+        );
+      }
 
-        return const SizedBox.shrink();
-      },
-    );
-  }
-
-  Widget _buildActionTile(
-    BuildContext context, {
-    required IconData icon,
-    required Color iconColor,
-    required String title,
-    required String subtitle,
-    required int count,
-    required String route,
-  }) {
-    return ListTile(
-      onTap: () => context.go(route),
-      contentPadding: EdgeInsets.zero,
-      leading: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: iconColor.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Icon(icon, color: iconColor),
-      ),
-      title: Text(title, style: AppTextStyles.bodyBold),
-      subtitle: Text(subtitle, style: AppTextStyles.caption),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (count > 0)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: iconColor,
-                borderRadius: BorderRadius.circular(12),
+      Widget section(String title, List<Widget> cards) => LayoutBuilder(
+        builder: (context, c) {
+          final cols = (c.maxWidth / 220).floor().clamp(1, cards.length);
+          final width = (c.maxWidth - 12 * (cols - 1)) / cols;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 22, bottom: 12),
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
-              child: Text(
-                count.toString(),
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  for (final card in cards) SizedBox(width: width, child: card),
+                ],
+              ),
+            ],
+          );
+        },
+      );
+      return RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.all(
+            MediaQuery.sizeOf(context).width < 600 ? 12 : 24,
+          ),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                gradient: const LinearGradient(
+                  colors: [AppColors.darkBg, AppColors.primaryDark],
+                  end: Alignment.bottomRight,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Operations overview',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Counts updated ${DateFormat('d MMM, HH:mm:ss').format(state.updated)}',
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                  if (state.warning != null)
+                    Text(
+                      state.warning!,
+                      style: const TextStyle(
+                        color: AppColors.warningBg,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: AppColors.primaryDark,
+                        ),
+                        onPressed: state.refreshing ? null : _refresh,
+                        icon: const Icon(Icons.refresh),
+                        label: Text(
+                          state.refreshing ? 'Refreshing...' : 'Refresh all',
+                        ),
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Switch(
+                            value: auto,
+                            onChanged: (v) {
+                              setState(() => auto = v);
+                              _schedule();
+                            },
+                          ),
+                          const Flexible(
+                            child: Text(
+                              'Counts every minute',
+                              style: TextStyle(color: Colors.white),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
-          const SizedBox(width: 8),
-          const Icon(Icons.arrow_forward_ios, size: 14, color: AppColors.unselect),
-        ],
-      ),
-    );
-  }
+            section('Review queues', [
+              tile(
+                '/sos',
+                'Emergency SOS',
+                s.unresolvedSos,
+                Icons.sos_rounded,
+                'Unresolved incidents',
+                urgent: true,
+              ),
+              tile(
+                '/reports',
+                'Safety reports',
+                s.openReports,
+                Icons.flag_outlined,
+                'Open or investigating',
+                urgent: true,
+              ),
+              tile(
+                '/drivers?status=PENDING',
+                'Driver licences',
+                s.pendingDrivers,
+                Icons.badge_outlined,
+                'Awaiting review',
+              ),
+              tile(
+                '/parking-kyc?status=PENDING',
+                'Parking KYC',
+                s.pendingParking,
+                Icons.local_parking,
+                'Awaiting verification',
+              ),
+              tile(
+                '/vehicles?status=PENDING',
+                'Vehicles',
+                s.pendingVehicles,
+                Icons.directions_car_outlined,
+                'Awaiting verification',
+              ),
+            ]),
+            section('Platform activity', [
+              tile(
+                '/rides?status=IN_PROGRESS',
+                'On the road',
+                s.inProgress,
+                Icons.route_outlined,
+                'Trips in progress',
+              ),
+              tile(
+                '/rides?status=ALL',
+                'Active rides',
+                s.activeRides,
+                Icons.alt_route,
+                'Published, full or underway',
+              ),
+              tile(
+                '/rides?status=COMPLETED',
+                'Completed',
+                s.completedRides,
+                Icons.done_all,
+                'Completed rides',
+              ),
+              tile(
+                '/bookings',
+                'Bookings',
+                s.totalBookings,
+                Icons.confirmation_number_outlined,
+                'All booking statuses',
+              ),
+              tile(
+                '/users',
+                'Members',
+                s.totalUsers,
+                Icons.people_outline,
+                '${number.format(s.activeUsers)} active accounts',
+              ),
+              tile(
+                '/drivers?status=ALL',
+                'Drivers',
+                s.totalDrivers,
+                Icons.person_outline,
+                s.approvedDrivers == null
+                    ? 'All driver profiles'
+                    : '${number.format(s.approvedDrivers)} approved',
+              ),
+              tile(
+                '/vehicles',
+                'Fleet',
+                s.totalVehicles,
+                Icons.commute,
+                'Registered vehicles',
+              ),
+              tile(
+                '/communities',
+                'Communities',
+                s.totalCommunities,
+                Icons.groups_outlined,
+                'Active networks',
+              ),
+            ]),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                for (final item in [
+                  ('/stranger', 'Moderate trips', Icons.travel_explore),
+                  ('/banners', 'Banners & themes', Icons.palette_outlined),
+                  (
+                    '/staff',
+                    'Staff & activity',
+                    Icons.manage_accounts_outlined,
+                  ),
+                ])
+                  OutlinedButton.icon(
+                    onPressed: () => context.go(item.$1),
+                    icon: Icon(item.$3),
+                    label: Text(item.$2),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 22),
+            const DashboardInsightsSection(),
+          ],
+        ),
+      );
+    },
+  );
 }
