@@ -12,6 +12,7 @@ import '../../widgets/list_toolbar.dart';
 import '../../widgets/pagination_bar.dart';
 import '../../widgets/responsive_layout.dart';
 import '../../widgets/status_badge.dart';
+import 'package:sharingwalaadmin/widgets/view_revision.dart';
 
 class DriversScreen extends StatefulWidget {
   final String? initialStatus;
@@ -22,6 +23,8 @@ class DriversScreen extends StatefulWidget {
 }
 
 class _DriversScreenState extends State<DriversScreen> with SingleTickerProviderStateMixin {
+  final _viewRevision = ViewRevision();
+
   static const _tabs = <(String, String)>[
     ('PENDING', 'Pending review'),
     ('APPROVED', 'Approved'),
@@ -54,7 +57,7 @@ class _DriversScreenState extends State<DriversScreen> with SingleTickerProvider
     );
     _tabController.addListener(() {
       if (!_tabController.indexIsChanging) {
-        setState(() {});
+        _viewRevision.refresh();
         _fetch();
       }
     });
@@ -63,6 +66,7 @@ class _DriversScreenState extends State<DriversScreen> with SingleTickerProvider
 
   @override
   void dispose() {
+    _viewRevision.dispose();
     _tabController.dispose();
     super.dispose();
   }
@@ -142,10 +146,10 @@ class _DriversScreenState extends State<DriversScreen> with SingleTickerProvider
 
     final cubit = context.read<DriversCubit>();
     final messenger = ScaffoldMessenger.of(context);
-    setState(() => _saving.add(driver.id));
+    _viewRevision.update(() => _saving.add(driver.id));
     final ok = await cubit.verifyDriver(driver.id, status, reason: result['reason'] as String?);
     if (!mounted) return;
-    setState(() => _saving.remove(driver.id));
+    _viewRevision.update(() => _saving.remove(driver.id));
     messenger.showSnackBar(
       SnackBar(
         content: Text(ok
@@ -165,7 +169,12 @@ class _DriversScreenState extends State<DriversScreen> with SingleTickerProvider
   // ---------------------------------------------------------------------------
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _viewRevision,
+    builder: (context, _, _) => _buildContent(context),
+  );
+
+  Widget _buildContent(BuildContext context) {
     final isMobile = ResponsiveLayout.isMobile(context);
 
     return Scaffold(
@@ -190,7 +199,7 @@ class _DriversScreenState extends State<DriversScreen> with SingleTickerProvider
                     initialValue: _search,
                     hintText: 'Search name, phone, email or licence no.',
                     onSearch: (q) {
-                      setState(() => _search = q);
+                      _viewRevision.update(() => _search = q);
                       _fetch();
                     },
                   ),
@@ -272,7 +281,7 @@ class _DriversScreenState extends State<DriversScreen> with SingleTickerProvider
             OutlinedButton.icon(
               onPressed: () {
                 _searchKey.currentState?.clear();
-                setState(() => _search = '');
+                _viewRevision.update(() => _search = '');
                 _fetch();
               },
               icon: const Icon(Icons.close_rounded, size: 16),

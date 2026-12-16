@@ -19,7 +19,7 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen>
     with WidgetsBindingObserver {
   Timer? timer;
-  bool auto = true;
+  final auto = ValueNotifier<bool>(true);
   @override
   void initState() {
     super.initState();
@@ -30,7 +30,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   void _schedule() {
     timer?.cancel();
-    if (auto) {
+    if (auto.value) {
       timer = Timer.periodic(const Duration(minutes: 1), (_) {
         if (ModalRoute.of(context)?.isCurrent == true &&
             WidgetsBinding.instance.lifecycleState ==
@@ -43,7 +43,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (auto &&
+    if (auto.value &&
         state == AppLifecycleState.resumed &&
         ModalRoute.of(context)?.isCurrent == true) {
       context.read<DashboardCubit>().fetchDashboardStats();
@@ -52,6 +52,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   @override
   void dispose() {
+    auto.dispose();
     timer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -67,7 +68,12 @@ class _DashboardScreenState extends State<DashboardScreen>
   @override
   Widget build(
     BuildContext context,
-  ) => BlocBuilder<DashboardCubit, DashboardState>(
+  ) => ValueListenableBuilder(
+    valueListenable: auto,
+    builder: (context, _, _) => _buildContent(context),
+  );
+
+  Widget _buildContent(BuildContext context) => BlocBuilder<DashboardCubit, DashboardState>(
     builder: (context, state) {
       if (state is DashboardError) {
         return EmptyState(
@@ -243,9 +249,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Switch(
-                            value: auto,
+                            value: auto.value,
                             onChanged: (v) {
-                              setState(() => auto = v);
+                              auto.value = v;
                               _schedule();
                             },
                           ),

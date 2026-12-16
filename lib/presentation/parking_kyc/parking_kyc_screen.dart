@@ -12,6 +12,7 @@ import '../../widgets/list_toolbar.dart';
 import '../../widgets/pagination_bar.dart';
 import '../../widgets/responsive_layout.dart';
 import '../../widgets/status_badge.dart';
+import 'package:sharingwalaadmin/widgets/view_revision.dart';
 
 class ParkingKycScreen extends StatefulWidget {
   final String? initialStatus;
@@ -22,6 +23,8 @@ class ParkingKycScreen extends StatefulWidget {
 }
 
 class _ParkingKycScreenState extends State<ParkingKycScreen> with SingleTickerProviderStateMixin {
+  final _viewRevision = ViewRevision();
+
   static const _tabs = <(String, String)>[
     ('ALL', 'All submissions'),
     ('PENDING', 'Pending review'),
@@ -51,7 +54,7 @@ class _ParkingKycScreenState extends State<ParkingKycScreen> with SingleTickerPr
     );
     _tabController.addListener(() {
       if (!_tabController.indexIsChanging) {
-        setState(() {});
+        _viewRevision.refresh();
         _fetch();
       }
     });
@@ -60,6 +63,7 @@ class _ParkingKycScreenState extends State<ParkingKycScreen> with SingleTickerPr
 
   @override
   void dispose() {
+    _viewRevision.dispose();
     _tabController.dispose();
     super.dispose();
   }
@@ -130,14 +134,14 @@ class _ParkingKycScreenState extends State<ParkingKycScreen> with SingleTickerPr
     );
     if (result == null || !mounted) return;
 
-    setState(() => _saving.add(item.id));
+    _viewRevision.update(() => _saving.add(item.id));
     final ok = await context.read<ParkingKycCubit>().verifyParkingKyc(
           item.id,
           status,
           reason: result['reason'],
         );
     if (!mounted) return;
-    setState(() => _saving.remove(item.id));
+    _viewRevision.update(() => _saving.remove(item.id));
 
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(ok ? 'Parking KYC updated to $status' : 'Failed to update Parking KYC'),
@@ -146,7 +150,12 @@ class _ParkingKycScreenState extends State<ParkingKycScreen> with SingleTickerPr
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _viewRevision,
+    builder: (context, _, _) => _buildContent(context),
+  );
+
+  Widget _buildContent(BuildContext context) {
     final isMobile = ResponsiveLayout.isMobile(context);
 
     return Scaffold(
@@ -171,7 +180,7 @@ class _ParkingKycScreenState extends State<ParkingKycScreen> with SingleTickerPr
                     initialValue: _search,
                     hintText: 'Search name, phone, email or Aadhaar',
                     onSearch: (q) {
-                      setState(() => _search = q);
+                      _viewRevision.update(() => _search = q);
                       _fetch();
                     },
                   ),
@@ -256,7 +265,7 @@ class _ParkingKycScreenState extends State<ParkingKycScreen> with SingleTickerPr
             OutlinedButton.icon(
               onPressed: () {
                 _searchKey.currentState?.clear();
-                setState(() => _search = '');
+                _viewRevision.update(() => _search = '');
                 _fetch();
               },
               icon: const Icon(Icons.close_rounded, size: 16),

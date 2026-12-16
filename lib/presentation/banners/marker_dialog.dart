@@ -6,6 +6,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import '../../core/api_config/admin_endpoints.dart';
 import '../../services/api_client.dart';
+import 'package:sharingwalaadmin/widgets/view_revision.dart';
 
 class MarkerDialog extends StatefulWidget {
   const MarkerDialog({super.key});
@@ -14,6 +15,8 @@ class MarkerDialog extends StatefulWidget {
 }
 
 class _MarkerDialogState extends State<MarkerDialog> {
+  final _viewRevision = ViewRevision();
+
   String kind = 'car';
   Uint8List? preview;
   bool busy = false;
@@ -28,7 +31,7 @@ class _MarkerDialogState extends State<MarkerDialog> {
   }
 
   Future<void> run(Future<void> Function() action) async {
-    setState(() {
+    _viewRevision.update(() {
       busy = true;
       error = null;
     });
@@ -39,7 +42,7 @@ class _MarkerDialogState extends State<MarkerDialog> {
     } catch (_) {
       error = 'Could not complete this action. Please try again.';
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted) _viewRevision.update(() => busy = false);
     }
   }
 
@@ -110,7 +113,12 @@ class _MarkerDialogState extends State<MarkerDialog> {
   });
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _viewRevision,
+    builder: (context, _, _) => _buildContent(context),
+  );
+
+  Widget _buildContent(BuildContext context) => AlertDialog(
     scrollable: true,
     title: const Text('Live trip icons'),
     content: SizedBox(
@@ -174,7 +182,7 @@ class _MarkerDialogState extends State<MarkerDialog> {
               TextButton(
                 onPressed: busy || preview == null
                     ? null
-                    : () => setState(() {
+                    : () => _viewRevision.update(() {
                         preview = null;
                         changed = true;
                       }),
@@ -196,4 +204,10 @@ class _MarkerDialogState extends State<MarkerDialog> {
       ),
     ],
   );
+
+  @override
+  void dispose() {
+    _viewRevision.dispose();
+    super.dispose();
+  }
 }

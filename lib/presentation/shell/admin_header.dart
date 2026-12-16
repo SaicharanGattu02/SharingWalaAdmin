@@ -14,6 +14,7 @@ import '../../widgets/responsive_layout.dart';
 import 'admin_sidebar.dart';
 import 'admin_search.dart';
 import 'widgets/change_password_dialog.dart';
+import 'package:sharingwalaadmin/widgets/view_revision.dart';
 
 class AdminHeader extends StatelessWidget implements PreferredSizeWidget {
   final String title;
@@ -215,6 +216,8 @@ class _AdminNotificationBell extends StatefulWidget {
 }
 
 class _AdminNotificationBellState extends State<_AdminNotificationBell> {
+  final _viewRevision = ViewRevision();
+
   Timer? _timer;
   io.Socket? _socket;
   int _unreadCount = 0;
@@ -235,6 +238,7 @@ class _AdminNotificationBellState extends State<_AdminNotificationBell> {
 
   @override
   void dispose() {
+    _viewRevision.dispose();
     _timer?.cancel();
     _socket?.clearListeners();
     _socket?.disconnect();
@@ -363,7 +367,7 @@ class _AdminNotificationBellState extends State<_AdminNotificationBell> {
           ..addAll(rawItems.map((e) => e['id']?.toString() ?? '').where((e) => e.isNotEmpty));
         _initialLoaded = true;
 
-        setState(() {
+        _viewRevision.update(() {
           _unreadCount = count;
           _items = rawItems;
         });
@@ -372,7 +376,12 @@ class _AdminNotificationBellState extends State<_AdminNotificationBell> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _viewRevision,
+    builder: (context, _, _) => _buildContent(context),
+  );
+
+  Widget _buildContent(BuildContext context) {
     return PopupMenuButton<String>(
       tooltip: 'KYC & Admin Notifications',
       offset: const Offset(0, 48),

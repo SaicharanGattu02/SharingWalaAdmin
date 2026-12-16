@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_text_styles.dart';
+import 'package:sharingwalaadmin/widgets/view_revision.dart';
 
 /// Search box that searches as you type (after a short pause), on Enter, and
 /// clears with one tap. Keeps its own controller so callers only get the
@@ -26,6 +27,8 @@ class SearchField extends StatefulWidget {
 }
 
 class SearchFieldState extends State<SearchField> {
+  final _viewRevision = ViewRevision();
+
   late final TextEditingController _controller = TextEditingController(text: widget.initialValue);
   Timer? _timer;
   String _lastSent = '';
@@ -38,6 +41,7 @@ class SearchFieldState extends State<SearchField> {
 
   @override
   void dispose() {
+    _viewRevision.dispose();
     _timer?.cancel();
     _controller.dispose();
     super.dispose();
@@ -48,7 +52,7 @@ class SearchFieldState extends State<SearchField> {
     _timer?.cancel();
     _controller.clear();
     _lastSent = '';
-    setState(() {});
+    _viewRevision.refresh();
   }
 
   void _send() {
@@ -60,12 +64,17 @@ class SearchFieldState extends State<SearchField> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _viewRevision,
+    builder: (context, _, _) => _buildContent(context),
+  );
+
+  Widget _buildContent(BuildContext context) {
     return TextField(
       controller: _controller,
       textInputAction: TextInputAction.search,
       onChanged: (_) {
-        setState(() {}); // show / hide the clear button
+        _viewRevision.refresh(); // show / hide the clear button
         _timer?.cancel();
         _timer = Timer(widget.debounce, _send);
       },
@@ -80,7 +89,7 @@ class SearchFieldState extends State<SearchField> {
                 icon: const Icon(Icons.close_rounded, size: 18),
                 onPressed: () {
                   _controller.clear();
-                  setState(() {});
+                  _viewRevision.refresh();
                   _send();
                 },
               ),

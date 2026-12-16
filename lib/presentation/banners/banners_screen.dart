@@ -9,6 +9,7 @@ import '../../core/theme/app_text_styles.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/responsive_layout.dart';
 import '../../widgets/status_badge.dart';
+import 'package:sharingwalaadmin/widgets/view_revision.dart';
 
 class BannersScreen extends StatefulWidget {
   const BannersScreen({super.key});
@@ -33,7 +34,7 @@ class _BannersScreenState extends State<BannersScreen> {
     showDialog(
       context: context,
       builder: (context) {
-        return StatefulBuilder(
+        return LocalValueBuilder(
           builder: (context, setModalState) {
             return Dialog(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),

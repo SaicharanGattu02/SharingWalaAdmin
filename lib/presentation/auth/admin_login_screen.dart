@@ -7,6 +7,7 @@ import '../../bloc/auth/admin_auth_cubit.dart';
 import '../../bloc/auth/admin_auth_state.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import 'package:sharingwalaadmin/widgets/view_revision.dart';
 
 class AdminLoginScreen extends StatefulWidget {
   const AdminLoginScreen({super.key});
@@ -16,6 +17,8 @@ class AdminLoginScreen extends StatefulWidget {
 }
 
 class _AdminLoginScreenState extends State<AdminLoginScreen> {
+  final _viewRevision = ViewRevision();
+
   static const _otpLength = 6;
 
   final _emailController = TextEditingController();
@@ -38,6 +41,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
   @override
   void dispose() {
+    _viewRevision.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _otpController.dispose();
@@ -47,7 +51,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
   void _startResendTimer() {
     _resendTimer?.cancel();
-    setState(() {
+    _viewRevision.update(() {
       _resendCountdown = 30;
       _canResend = false;
     });
@@ -57,10 +61,10 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
         return;
       }
       if (_resendCountdown > 1) {
-        setState(() => _resendCountdown--);
+        _viewRevision.update(() => _resendCountdown--);
       } else {
         timer.cancel();
-        setState(() {
+        _viewRevision.update(() {
           _resendCountdown = 0;
           _canResend = true;
         });
@@ -97,7 +101,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     }
     if (_tempToken == null || _tempToken!.isEmpty) {
       _showSnackbar('Your session expired. Please sign in again.', isError: true);
-      setState(() => _tempToken = null);
+      _viewRevision.update(() => _tempToken = null);
       return;
     }
     context.read<AdminAuthCubit>().verifyOtp(tempToken: _tempToken!, otp: otp);
@@ -117,7 +121,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
   void _backToCredentials() {
     _resendTimer?.cancel();
-    setState(() {
+    _viewRevision.update(() {
       _tempToken = null;
       _otpController.clear();
     });
@@ -135,7 +139,12 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _viewRevision,
+    builder: (context, _, _) => _buildContent(context),
+  );
+
+  Widget _buildContent(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 960;
 
     return Scaffold(
@@ -145,7 +154,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
           if (state is AdminAuthAuthenticated) {
             context.go('/dashboard');
           } else if (state is AdminAuthOtpRequired) {
-            setState(() {
+            _viewRevision.update(() {
               _tempToken = state.tempToken;
               _maskedPhone = state.maskedPhone;
               _otpController.clear();
@@ -315,7 +324,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
             suffixIcon: IconButton(
               tooltip: _obscurePassword ? 'Show password' : 'Hide password',
               icon: Icon(_obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 20),
-              onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+              onPressed: () => _viewRevision.update(() => _obscurePassword = !_obscurePassword),
             ),
           ),
         ),
@@ -399,7 +408,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
           textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 26, letterSpacing: 14, fontWeight: FontWeight.w700),
           onChanged: (v) {
-            setState(() {});
+            _viewRevision.refresh();
             // Submit automatically once all six digits are in.
             if (v.length == _otpLength && !isLoading) _onVerifyOtp();
           },

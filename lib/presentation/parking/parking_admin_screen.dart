@@ -15,6 +15,7 @@ import '../../widgets/pagination_bar.dart';
 import '../../widgets/responsive_layout.dart';
 import '../../widgets/stat_card.dart';
 import '../../widgets/status_badge.dart';
+import 'package:sharingwalaadmin/widgets/view_revision.dart';
 
 class ParkingAdminScreen extends StatefulWidget {
   const ParkingAdminScreen({super.key});
@@ -25,6 +26,8 @@ class ParkingAdminScreen extends StatefulWidget {
 
 class _ParkingAdminScreenState extends State<ParkingAdminScreen>
     with SingleTickerProviderStateMixin {
+  final _viewRevision = ViewRevision();
+
   late final TabController _tabController;
 
   String _slotsStatus = 'ALL';
@@ -66,6 +69,7 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
 
   @override
   void dispose() {
+    _viewRevision.dispose();
     _tabController.dispose();
     super.dispose();
   }
@@ -100,7 +104,7 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
     );
     if (result == null || !mounted) return;
 
-    setState(() => _toggling.add(slot.id));
+    _viewRevision.update(() => _toggling.add(slot.id));
     final res = await context.read<ParkingAdminCubit>().toggleSlot(
           slot.id,
           next,
@@ -115,7 +119,7 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
           slotId: _filterSlotId,
         );
     if (!mounted) return;
-    setState(() => _toggling.remove(slot.id));
+    _viewRevision.update(() => _toggling.remove(slot.id));
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(res.message),
       backgroundColor: res.ok ? AppColors.success : AppColors.error,
@@ -165,7 +169,7 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
     );
     if (result == null || !mounted) return;
 
-    setState(() => _toggling.add(slot.id));
+    _viewRevision.update(() => _toggling.add(slot.id));
     final res = await context.read<ParkingAdminCubit>().deleteSlot(
           slot.id,
           slotsPage: _slotsPage,
@@ -179,7 +183,7 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
           slotId: _filterSlotId,
         );
     if (!mounted) return;
-    setState(() => _toggling.remove(slot.id));
+    _viewRevision.update(() => _toggling.remove(slot.id));
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(res.message),
       backgroundColor: res.ok ? AppColors.success : AppColors.error,
@@ -224,7 +228,7 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
     );
     if (result == null || !mounted) return;
 
-    setState(() => _toggling.add(b.id));
+    _viewRevision.update(() => _toggling.add(b.id));
     final res = await context.read<ParkingAdminCubit>().updateBookingStatus(
           b.id,
           nextStatus,
@@ -240,7 +244,7 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
           slotId: _filterSlotId,
         );
     if (!mounted) return;
-    setState(() => _toggling.remove(b.id));
+    _viewRevision.update(() => _toggling.remove(b.id));
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(res.message),
       backgroundColor: res.ok ? AppColors.success : AppColors.error,
@@ -255,7 +259,12 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _viewRevision,
+    builder: (context, _, _) => _buildContent(context),
+  );
+
+  Widget _buildContent(BuildContext context) {
     final isMobile = ResponsiveLayout.isMobile(context);
 
     return Scaffold(
@@ -306,7 +315,7 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
                           indicatorColor: AppColors.primary,
                           indicatorWeight: 3,
                           labelStyle: AppTextStyles.bodyBold,
-                          onTap: (_) => setState(() {}),
+                          onTap: (_) => _viewRevision.refresh(),
                           tabs: [
                             Tab(
                               text: state is ParkingAdminLoaded
@@ -364,7 +373,7 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
         iconBgColor: AppColors.primaryLight,
         isSelected: _tabController.index == 0 && _slotsStatus == 'ALL',
         onTap: () {
-          setState(() {
+          _viewRevision.update(() {
             _tabController.index = 0;
             _slotsStatus = 'ALL';
             _slotsPage = 1;
@@ -381,7 +390,7 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
         iconBgColor: AppColors.infoBg,
         isSelected: _tabController.index == 0 && _slotsStatus == 'OCCUPIED',
         onTap: () {
-          setState(() {
+          _viewRevision.update(() {
             _tabController.index = 0;
             _slotsStatus = 'OCCUPIED';
             _slotsPage = 1;
@@ -398,7 +407,7 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
         iconBgColor: AppColors.warningBg,
         isSelected: _tabController.index == 1 && _bookingsStatus == 'PENDING',
         onTap: () {
-          setState(() {
+          _viewRevision.update(() {
             _tabController.index = 1;
             _bookingsStatus = 'PENDING';
             _bookingsPage = 1;
@@ -416,7 +425,7 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
         iconBgColor: AppColors.successBg,
         isSelected: _tabController.index == 1 && _bookingsStatus == 'CONFIRMED',
         onTap: () {
-          setState(() {
+          _viewRevision.update(() {
             _tabController.index = 1;
             _bookingsStatus = 'CONFIRMED';
             _bookingsPage = 1;
@@ -432,7 +441,7 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
         iconColor: AppColors.purple,
         iconBgColor: AppColors.purpleBg,
         onTap: () {
-          setState(() {
+          _viewRevision.update(() {
             _tabController.index = 1;
             _bookingsStatus = 'COMPLETED';
             _bookingsPage = 1;
@@ -492,7 +501,7 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
                     label: Text(f.$2),
                     selected: selected,
                     onSelected: (_) {
-                      setState(() {
+                      _viewRevision.update(() {
                         _slotsStatus = f.$1;
                         _slotsPage = 1;
                       });
@@ -512,7 +521,7 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
                   initialValue: _slotsSearch,
                   hintText: 'Search space title, area, host or phone',
                   onSearch: (q) {
-                    setState(() {
+                    _viewRevision.update(() {
                       _slotsSearch = q;
                       _slotsPage = 1;
                     });
@@ -565,11 +574,11 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
             limit: _slotsLimit,
             itemLabel: 'spaces',
             onPageChanged: (p) {
-              setState(() => _slotsPage = p);
+              _viewRevision.update(() => _slotsPage = p);
               _fetch();
             },
             onLimitChanged: (l) {
-              setState(() {
+              _viewRevision.update(() {
                 _slotsLimit = l;
                 _slotsPage = 1;
               });
@@ -816,7 +825,7 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
               child: InputChip(
                 label: Text('Filtered by space: ${_filterSlotTitle ?? _filterSlotId}'),
                 onDeleted: () {
-                  setState(() {
+                  _viewRevision.update(() {
                     _filterSlotId = null;
                     _filterSlotTitle = null;
                     _bookingsPage = 1;
@@ -840,7 +849,7 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
                     label: Text(f.$2),
                     selected: selected,
                     onSelected: (_) {
-                      setState(() {
+                      _viewRevision.update(() {
                         _bookingsStatus = f.$1;
                         _bookingsPage = 1;
                       });
@@ -860,7 +869,7 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
                   initialValue: _bookingsSearch,
                   hintText: 'Search space, host, driver or phone',
                   onSearch: (q) {
-                    setState(() {
+                    _viewRevision.update(() {
                       _bookingsSearch = q;
                       _bookingsPage = 1;
                     });
@@ -913,11 +922,11 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
             limit: _bookingsLimit,
             itemLabel: 'bookings',
             onPageChanged: (p) {
-              setState(() => _bookingsPage = p);
+              _viewRevision.update(() => _bookingsPage = p);
               _fetch();
             },
             onLimitChanged: (l) {
-              setState(() {
+              _viewRevision.update(() {
                 _bookingsLimit = l;
                 _bookingsPage = 1;
               });
@@ -1241,7 +1250,7 @@ class _ParkingAdminScreenState extends State<ParkingAdminScreen>
                       label: const Text('View space bookings'),
                       onPressed: () {
                         Navigator.pop(ctx);
-                        setState(() {
+                        _viewRevision.update(() {
                           _filterSlotId = slot.id;
                           _filterSlotTitle = slot.title;
                           _tabController.index = 1;
@@ -1417,6 +1426,8 @@ class _EditParkingSlotDialog extends StatefulWidget {
 }
 
 class _EditParkingSlotDialogState extends State<_EditParkingSlotDialog> {
+  final _viewRevision = ViewRevision();
+
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _titleCtrl;
   late final TextEditingController _addressCtrl;
@@ -1465,6 +1476,7 @@ class _EditParkingSlotDialogState extends State<_EditParkingSlotDialog> {
 
   @override
   void dispose() {
+    _viewRevision.dispose();
     _titleCtrl.dispose();
     _addressCtrl.dispose();
     _descCtrl.dispose();
@@ -1477,11 +1489,11 @@ class _EditParkingSlotDialogState extends State<_EditParkingSlotDialog> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     if (_vehicleTypes.isEmpty) {
-      setState(() => _error = 'Select at least one vehicle type.');
+      _viewRevision.update(() => _error = 'Select at least one vehicle type.');
       return;
     }
 
-    setState(() {
+    _viewRevision.update(() {
       _saving = true;
       _error = null;
     });
@@ -1504,7 +1516,7 @@ class _EditParkingSlotDialogState extends State<_EditParkingSlotDialog> {
     if (res.ok) {
       Navigator.of(context).pop(true);
     } else {
-      setState(() {
+      _viewRevision.update(() {
         _saving = false;
         _error = res.message;
       });
@@ -1512,7 +1524,12 @@ class _EditParkingSlotDialogState extends State<_EditParkingSlotDialog> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _viewRevision,
+    builder: (context, _, _) => _buildContent(context),
+  );
+
+  Widget _buildContent(BuildContext context) {
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       child: ConstrainedBox(
@@ -1599,7 +1616,7 @@ class _EditParkingSlotDialogState extends State<_EditParkingSlotDialog> {
                       label: Text(vt.$2),
                       selected: selected,
                       onSelected: (val) {
-                        setState(() {
+                        _viewRevision.update(() {
                           if (val) {
                             _vehicleTypes.add(vt.$1);
                           } else {
@@ -1618,7 +1635,7 @@ class _EditParkingSlotDialogState extends State<_EditParkingSlotDialog> {
                         contentPadding: EdgeInsets.zero,
                         title: const Text('Weekly Plan', style: TextStyle(fontSize: 14)),
                         value: _allowWeekly,
-                        onChanged: (v) => setState(() => _allowWeekly = v),
+                        onChanged: (v) => _viewRevision.update(() => _allowWeekly = v),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -1644,7 +1661,7 @@ class _EditParkingSlotDialogState extends State<_EditParkingSlotDialog> {
                         contentPadding: EdgeInsets.zero,
                         title: const Text('Monthly Plan', style: TextStyle(fontSize: 14)),
                         value: _allowMonthly,
-                        onChanged: (v) => setState(() => _allowMonthly = v),
+                        onChanged: (v) => _viewRevision.update(() => _allowMonthly = v),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -1683,7 +1700,7 @@ class _EditParkingSlotDialogState extends State<_EditParkingSlotDialog> {
                     style: const TextStyle(fontSize: 12),
                   ),
                   value: _isAvailable,
-                  onChanged: (v) => setState(() => _isAvailable = v),
+                  onChanged: (v) => _viewRevision.update(() => _isAvailable = v),
                 ),
                 const SizedBox(height: 18),
                 Row(

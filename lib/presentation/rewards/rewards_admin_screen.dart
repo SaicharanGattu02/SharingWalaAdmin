@@ -173,10 +173,15 @@ class _Header extends StatefulWidget {
 }
 
 class _HeaderState extends State<_Header> {
-  bool _showInsights = false;
+  final _showInsights = ValueNotifier<bool>(false);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _showInsights,
+    builder: (context, _, _) => _buildContent(context),
+  );
+
+  Widget _buildContent(BuildContext context) {
     return BlocBuilder<RewardsStatsCubit, RewardsStatsState>(
       builder: (context, state) {
         final s = state.stats;
@@ -292,15 +297,15 @@ class _HeaderState extends State<_Header> {
                 // 3. Details on demand
                 const SizedBox(height: 8),
                 TextButton.icon(
-                  onPressed: () => setState(() => _showInsights = !_showInsights),
-                  icon: Icon(_showInsights ? Icons.expand_less : Icons.expand_more),
-                  label: Text(_showInsights ? 'Hide insights' : 'More insights (trends, coin tiers, totals)'),
+                  onPressed: () => _showInsights.value = !_showInsights.value,
+                  icon: Icon(_showInsights.value ? Icons.expand_less : Icons.expand_more),
+                  label: Text(_showInsights.value ? 'Hide insights' : 'More insights (trends, coin tiers, totals)'),
                 ),
                 AnimatedSize(
                   duration: const Duration(milliseconds: 250),
                   curve: Curves.easeOut,
                   alignment: Alignment.topCenter,
-                  child: !_showInsights
+                  child: !_showInsights.value
                       ? const SizedBox(width: double.infinity)
                       : Padding(
                           padding: const EdgeInsets.only(top: 8),
@@ -363,6 +368,12 @@ class _HeaderState extends State<_Header> {
           ),
         ),
       );
+
+  @override
+  void dispose() {
+    _showInsights.dispose();
+    super.dispose();
+  }
 }
 
 /// Full-width message strip with an optional action.

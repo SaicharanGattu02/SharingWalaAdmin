@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_text_styles.dart';
+import 'package:sharingwalaadmin/widgets/view_revision.dart';
 
 /// Standard "are you sure?" dialog. Returns `{'confirmed': true, 'reason': ..}`
 /// when confirmed, or null when cancelled.
@@ -30,6 +31,8 @@ class ConfirmationDialog extends StatefulWidget {
 }
 
 class _ConfirmationDialogState extends State<ConfirmationDialog> {
+  final _viewRevision = ViewRevision();
+
   final _reasonController = TextEditingController();
 
   bool get _isDanger => widget.confirmColor == AppColors.error;
@@ -37,6 +40,7 @@ class _ConfirmationDialogState extends State<ConfirmationDialog> {
 
   @override
   void dispose() {
+    _viewRevision.dispose();
     _reasonController.dispose();
     super.dispose();
   }
@@ -47,7 +51,12 @@ class _ConfirmationDialogState extends State<ConfirmationDialog> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _viewRevision,
+    builder: (context, _, _) => _buildContent(context),
+  );
+
+  Widget _buildContent(BuildContext context) {
     final accent = widget.confirmColor;
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -96,7 +105,7 @@ class _ConfirmationDialogState extends State<ConfirmationDialog> {
                   autofocus: true,
                   minLines: 2,
                   maxLines: 4,
-                  onChanged: (_) => setState(() {}),
+                  onChanged: (_) => _viewRevision.refresh(),
                   decoration: InputDecoration(
                     hintText: widget.reasonHint ?? 'Explain why...',
                     helperText: _canConfirm ? null : 'A reason is required. It is recorded in the audit log.',

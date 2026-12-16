@@ -9,6 +9,7 @@ import '../../../models/admin_extra_models.dart';
 import '../../../models/admin_models.dart';
 import '../../../models/admin_page.dart';
 import '../../../widgets/status_badge.dart';
+import 'package:sharingwalaadmin/widgets/view_revision.dart';
 
 /// What the admin chose in the dialog.
 enum RideDetailsAction { cancelRide }
@@ -36,6 +37,8 @@ class RideDetailsDialog extends StatefulWidget {
 }
 
 class _RideDetailsDialogState extends State<RideDetailsDialog> {
+  final _viewRevision = ViewRevision();
+
   AdminRideDetails? _details;
   String? _error;
   bool _loading = true;
@@ -49,20 +52,20 @@ class _RideDetailsDialogState extends State<RideDetailsDialog> {
 
   Future<void> _load() async {
     final seq = ++_loadSeq;
-    setState(() {
+    _viewRevision.update(() {
       _loading = true;
       _error = null;
     });
     try {
       final d = await widget.repo.getRideDetails(widget.ride.id);
       if (!mounted || seq != _loadSeq) return;
-      setState(() {
+      _viewRevision.update(() {
         _details = d;
         _loading = false;
       });
     } catch (e) {
       if (!mounted || seq != _loadSeq) return;
-      setState(() {
+      _viewRevision.update(() {
         _error = ActionResult.fromError(e, 'Could not load ride details.').message;
         _loading = false;
       });
@@ -135,7 +138,12 @@ class _RideDetailsDialogState extends State<RideDetailsDialog> {
   // ---------------------------------------------------------------------------
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _viewRevision,
+    builder: (context, _, _) => _buildContent(context),
+  );
+
+  Widget _buildContent(BuildContext context) {
     final size = MediaQuery.of(context).size;
     final mobile = size.width < 720;
     final d = _details;
@@ -944,6 +952,12 @@ class _RideDetailsDialogState extends State<RideDetailsDialog> {
           ),
         ),
       );
+
+  @override
+  void dispose() {
+    _viewRevision.dispose();
+    super.dispose();
+  }
 }
 
 extension on String {

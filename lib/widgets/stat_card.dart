@@ -33,10 +33,15 @@ class StatCard extends StatefulWidget {
 }
 
 class _StatCardState extends State<StatCard> {
-  bool _isHovered = false;
+  final _isHovered = ValueNotifier<bool>(false);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _isHovered,
+    builder: (context, _, _) => _buildContent(context),
+  );
+
+  Widget _buildContent(BuildContext context) {
     final isClickable = widget.onTap != null;
 
     final cardContent = AnimatedContainer(
@@ -49,18 +54,18 @@ class _StatCardState extends State<StatCard> {
         border: Border.all(
           color: widget.isSelected
               ? widget.iconColor
-              : (_isHovered ? widget.iconColor.withValues(alpha: 0.5) : AppColors.lightBorder),
+              : (_isHovered.value ? widget.iconColor.withValues(alpha: 0.5) : AppColors.lightBorder),
           width: widget.isSelected ? 2 : 1,
         ),
         boxShadow: [
           BoxShadow(
             color: widget.isSelected
                 ? widget.iconColor.withValues(alpha: 0.2)
-                : (_isHovered
+                : (_isHovered.value
                     ? widget.iconColor.withValues(alpha: 0.12)
                     : Colors.black.withValues(alpha: 0.03)),
-            blurRadius: widget.isSelected || _isHovered ? 16 : 8,
-            offset: Offset(0, _isHovered ? 6 : 3),
+            blurRadius: widget.isSelected || _isHovered.value ? 16 : 8,
+            offset: Offset(0, _isHovered.value ? 6 : 3),
           ),
         ],
       ),
@@ -79,7 +84,7 @@ class _StatCardState extends State<StatCard> {
                     fontSize: 13,
                     color: widget.isSelected
                         ? const Color(0xFF0F172A)
-                        : (_isHovered ? const Color(0xFF0F172A) : null),
+                        : (_isHovered.value ? const Color(0xFF0F172A) : null),
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -142,8 +147,8 @@ class _StatCardState extends State<StatCard> {
     if (isClickable) {
       return MouseRegion(
         cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _isHovered = true),
-        onExit: (_) => setState(() => _isHovered = false),
+        onEnter: (_) => _isHovered.value = true,
+        onExit: (_) => _isHovered.value = false,
         child: GestureDetector(
           onTap: widget.onTap,
           behavior: HitTestBehavior.opaque,
@@ -153,5 +158,11 @@ class _StatCardState extends State<StatCard> {
     }
 
     return cardContent;
+  }
+
+  @override
+  void dispose() {
+    _isHovered.dispose();
+    super.dispose();
   }
 }

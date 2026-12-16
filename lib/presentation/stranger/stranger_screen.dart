@@ -14,6 +14,7 @@ import '../../widgets/responsive_layout.dart';
 import '../../widgets/stat_card.dart';
 import '../../widgets/status_badge.dart';
 import 'widgets/globe_catalog_tab.dart';
+import 'package:sharingwalaadmin/widgets/view_revision.dart';
 
 class StrangerScreen extends StatefulWidget {
   const StrangerScreen({super.key});
@@ -23,6 +24,8 @@ class StrangerScreen extends StatefulWidget {
 }
 
 class _StrangerScreenState extends State<StrangerScreen> with SingleTickerProviderStateMixin {
+  final _viewRevision = ViewRevision();
+
   late TabController _tabController;
   final TextEditingController _searchController = TextEditingController();
   Timer? _debounceTimer;
@@ -33,13 +36,14 @@ class _StrangerScreenState extends State<StrangerScreen> with SingleTickerProvid
     super.initState();
     _tabController = TabController(length: 5, vsync: this);
     _tabController.addListener(() {
-      if (mounted) setState(() {});
+      if (mounted) _viewRevision.refresh();
     });
     context.read<StrangerCubit>().fetchAllStrangerData();
   }
 
   @override
   void dispose() {
+    _viewRevision.dispose();
     _tabController.dispose();
     _searchController.dispose();
     _debounceTimer?.cancel();
@@ -50,7 +54,7 @@ class _StrangerScreenState extends State<StrangerScreen> with SingleTickerProvid
     if (_debounceTimer?.isActive ?? false) _debounceTimer?.cancel();
     _debounceTimer = Timer(const Duration(milliseconds: 300), () {
       if (mounted) {
-        setState(() {
+        _viewRevision.update(() {
           _searchQuery = query.trim().toLowerCase();
         });
       }
@@ -60,7 +64,7 @@ class _StrangerScreenState extends State<StrangerScreen> with SingleTickerProvid
   void _clearSearch() {
     _searchController.clear();
     if (_debounceTimer?.isActive ?? false) _debounceTimer?.cancel();
-    setState(() {
+    _viewRevision.update(() {
       _searchQuery = '';
     });
   }
@@ -625,7 +629,7 @@ class _StrangerScreenState extends State<StrangerScreen> with SingleTickerProvid
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (dialogCtx) => StatefulBuilder(
+      builder: (dialogCtx) => LocalValueBuilder(
         builder: (context, setDialogState) {
           return Dialog(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
@@ -944,7 +948,12 @@ class _StrangerScreenState extends State<StrangerScreen> with SingleTickerProvid
   // -------------------------------------------------------------
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _viewRevision,
+    builder: (context, _, _) => _buildContent(context),
+  );
+
+  Widget _buildContent(BuildContext context) {
     final isMobile = ResponsiveLayout.isMobile(context);
     final isTablet = ResponsiveLayout.isTablet(context);
 

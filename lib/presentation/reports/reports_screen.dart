@@ -9,6 +9,7 @@ import '../../models/admin_models.dart';
 import '../../widgets/pagination_bar.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/status_badge.dart';
+import 'package:sharingwalaadmin/widgets/view_revision.dart';
 
 class ReportsScreen extends StatefulWidget {
   final int initialTabIndex;
@@ -21,8 +22,8 @@ class ReportsScreen extends StatefulWidget {
 
 class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  String _selectedReportStatus = 'ALL';
-  String _selectedSosStatus = 'ALL';
+  final _selectedReportStatus = ValueNotifier<String>('ALL');
+  final _selectedSosStatus = ValueNotifier<String>('ALL');
 
   @override
   void initState() {
@@ -39,13 +40,15 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
 
   @override
   void dispose() {
+    _selectedReportStatus.dispose();
+    _selectedSosStatus.dispose();
     _tabController.dispose();
     super.dispose();
   }
 
   void _fetch() {
     context.read<ReportsCubit>().fetchReports(
-          status: _selectedReportStatus == 'ALL' ? null : _selectedReportStatus,
+          status: _selectedReportStatus.value == 'ALL' ? null : _selectedReportStatus.value,
         );
   }
 
@@ -69,7 +72,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
     final result = await showDialog<bool>(
       context: context,
       builder: (ctx) {
-        return StatefulBuilder(
+        return LocalValueBuilder(
           builder: (context, setDialogState) {
             return Dialog(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -196,7 +199,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
     final result = await showDialog<bool>(
       context: context,
       builder: (context) {
-        return StatefulBuilder(
+        return LocalValueBuilder(
           builder: (context, setModalState) {
             return Dialog(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -288,7 +291,12 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
   // -------------------------------------------------------------
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([_selectedReportStatus, _selectedSosStatus]),
+    builder: (context, _) => _buildContent(context),
+  );
+
+  Widget _buildContent(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.lightBg,
       body: Column(
@@ -382,8 +390,8 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
 
   Widget _buildSosDispatchTab(List<AdminSosIncidentItem> allSos) {
     var filtered = allSos;
-    if (_selectedSosStatus != 'ALL') {
-      filtered = allSos.where((i) => i.status == _selectedSosStatus).toList();
+    if (_selectedSosStatus.value != 'ALL') {
+      filtered = allSos.where((i) => i.status == _selectedSosStatus.value).toList();
     }
 
     final activeCount = allSos.where((i) => i.status == 'ACTIVE').length;
@@ -449,7 +457,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
                   const Text('Incident Status Filter:', style: TextStyle(fontWeight: FontWeight.bold)),
                   const SizedBox(width: 16),
                   DropdownButton<String>(
-                    value: _selectedSosStatus,
+                    value: _selectedSosStatus.value,
                     items: const [
                       DropdownMenuItem(value: 'ALL', child: Text('All Incidents')),
                       DropdownMenuItem(value: 'ACTIVE', child: Text('🔴 Active Only')),
@@ -458,7 +466,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
                       DropdownMenuItem(value: 'RESOLVED', child: Text('🟢 Resolved')),
                     ],
                     onChanged: (val) {
-                      if (val != null) setState(() => _selectedSosStatus = val);
+                      if (val != null) _selectedSosStatus.value = val;
                     },
                   ),
                   const Spacer(),
@@ -779,7 +787,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
                   const Text('Report Status Filter:', style: TextStyle(fontWeight: FontWeight.bold)),
                   const SizedBox(width: 16),
                   DropdownButton<String>(
-                    value: _selectedReportStatus,
+                    value: _selectedReportStatus.value,
                     items: const [
                       DropdownMenuItem(value: 'ALL', child: Text('All Grievances')),
                       DropdownMenuItem(value: 'OPEN', child: Text('Open Unresolved')),
@@ -789,7 +797,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
                     ],
                     onChanged: (val) {
                       if (val != null) {
-                        setState(() => _selectedReportStatus = val);
+                        _selectedReportStatus.value = val;
                         _fetch();
                       }
                     },
@@ -901,8 +909,8 @@ class _AppUpdateConfigViewState extends State<_AppUpdateConfigView> {
   late TextEditingController _messageCtrl;
   late TextEditingController _storeUrlCtrl;
   late TextEditingController _notesCtrl;
-  bool _forceUpdate = false;
-  bool _isSaving = false;
+  final _forceUpdate = ValueNotifier<bool>(false);
+  final _isSaving = ValueNotifier<bool>(false);
 
   @override
   void initState() {
@@ -914,11 +922,13 @@ class _AppUpdateConfigViewState extends State<_AppUpdateConfigView> {
     _messageCtrl = TextEditingController(text: cfg?.message ?? 'A newer, safer version of SharingWala is available with real-time SOS protection.');
     _storeUrlCtrl = TextEditingController(text: cfg?.storeUrl ?? 'https://play.google.com/store/apps/details?id=com.sharingwala');
     _notesCtrl = TextEditingController(text: (cfg?.releaseNotes ?? ['New 24/7 Live Emergency SOS Beacon', 'Mandatory Driver Selfie & License verification']).join('\n'));
-    _forceUpdate = cfg?.forceUpdate ?? false;
+    _forceUpdate.value = cfg?.forceUpdate ?? false;
   }
 
   @override
   void dispose() {
+    _forceUpdate.dispose();
+    _isSaving.dispose();
     _latestVersionCtrl.dispose();
     _minVersionCtrl.dispose();
     _titleCtrl.dispose();
@@ -929,7 +939,7 @@ class _AppUpdateConfigViewState extends State<_AppUpdateConfigView> {
   }
 
   Future<void> _handleSaveConfig() async {
-    setState(() => _isSaving = true);
+    _isSaving.value = true;
 
     final notes = _notesCtrl.text
         .split('\n')
@@ -940,7 +950,7 @@ class _AppUpdateConfigViewState extends State<_AppUpdateConfigView> {
     final payload = {
       'latestVersion': _latestVersionCtrl.text.trim(),
       'minSupportedVersion': _minVersionCtrl.text.trim(),
-      'forceUpdate': _forceUpdate,
+      'forceUpdate': _forceUpdate.value,
       'title': _titleCtrl.text.trim(),
       'message': _messageCtrl.text.trim(),
       'storeUrl': _storeUrlCtrl.text.trim(),
@@ -951,7 +961,7 @@ class _AppUpdateConfigViewState extends State<_AppUpdateConfigView> {
     final ok = await context.read<ReportsCubit>().updateAppConfig(payload);
 
     if (!mounted) return;
-    setState(() => _isSaving = false);
+    _isSaving.value = false;
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -962,7 +972,12 @@ class _AppUpdateConfigViewState extends State<_AppUpdateConfigView> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([_forceUpdate, _isSaving]),
+    builder: (context, _) => _buildContent(context),
+  );
+
+  Widget _buildContent(BuildContext context) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Center(
@@ -1011,13 +1026,13 @@ class _AppUpdateConfigViewState extends State<_AppUpdateConfigView> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: _forceUpdate ? Colors.red.shade50 : const Color(0xFFF8FAFC),
+                  color: _forceUpdate.value ? Colors.red.shade50 : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: _forceUpdate ? Colors.red.shade300 : const Color(0xFFE2E8F0)),
+                  border: Border.all(color: _forceUpdate.value ? Colors.red.shade300 : const Color(0xFFE2E8F0)),
                 ),
                 child: SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  value: _forceUpdate,
+                  value: _forceUpdate.value,
                   activeThumbColor: Colors.red,
                   title: Row(
                     children: [
@@ -1025,20 +1040,20 @@ class _AppUpdateConfigViewState extends State<_AppUpdateConfigView> {
                         'Enforce Mandatory Force Update',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          color: _forceUpdate ? Colors.red.shade900 : const Color(0xFF0F172A),
+                          color: _forceUpdate.value ? Colors.red.shade900 : const Color(0xFF0F172A),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: _forceUpdate ? Colors.red : Colors.grey.shade300,
+                          color: _forceUpdate.value ? Colors.red : Colors.grey.shade300,
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
-                          _forceUpdate ? 'BLOCKING MODAL ACTIVE' : 'OPTIONAL NOTIFICATION',
+                          _forceUpdate.value ? 'BLOCKING MODAL ACTIVE' : 'OPTIONAL NOTIFICATION',
                           style: TextStyle(
-                            color: _forceUpdate ? Colors.white : Colors.black87,
+                            color: _forceUpdate.value ? Colors.white : Colors.black87,
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
                           ),
@@ -1047,15 +1062,15 @@ class _AppUpdateConfigViewState extends State<_AppUpdateConfigView> {
                     ],
                   ),
                   subtitle: Text(
-                    _forceUpdate
+                    _forceUpdate.value
                         ? 'All mobile users on older versions will be blocked by a non-dismissible update modal until they update.'
                         : 'Users below minimum supported version will still be prompted, but can continue with a dismissible modal.',
                     style: TextStyle(
                       fontSize: 12,
-                      color: _forceUpdate ? Colors.red.shade800 : Colors.blueGrey,
+                      color: _forceUpdate.value ? Colors.red.shade800 : Colors.blueGrey,
                     ),
                   ),
-                  onChanged: (val) => setState(() => _forceUpdate = val),
+                  onChanged: (val) => _forceUpdate.value = val,
                 ),
               ),
               const SizedBox(height: 20),
@@ -1151,8 +1166,8 @@ class _AppUpdateConfigViewState extends State<_AppUpdateConfigView> {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
-                  onPressed: _isSaving ? null : _handleSaveConfig,
-                  icon: _isSaving
+                  onPressed: _isSaving.value ? null : _handleSaveConfig,
+                  icon: _isSaving.value
                       ? const SizedBox(
                           width: 18,
                           height: 18,
@@ -1160,7 +1175,7 @@ class _AppUpdateConfigViewState extends State<_AppUpdateConfigView> {
                         )
                       : const Icon(Icons.cloud_upload_rounded, color: Color(0xFF0F172A)),
                   label: Text(
-                    _isSaving ? 'SAVING RULES...' : 'DEPLOY APP UPDATE RULES',
+                    _isSaving.value ? 'SAVING RULES...' : 'DEPLOY APP UPDATE RULES',
                     style: const TextStyle(
                       fontWeight: FontWeight.w900,
                       color: Color(0xFF0F172A),

@@ -13,6 +13,7 @@ import '../../widgets/pagination_bar.dart';
 import '../../widgets/responsive_layout.dart';
 import '../../widgets/status_badge.dart';
 import 'widgets/user_details_view.dart';
+import 'package:sharingwalaadmin/widgets/view_revision.dart';
 
 class UsersScreen extends StatefulWidget {
   const UsersScreen({super.key});
@@ -22,6 +23,8 @@ class UsersScreen extends StatefulWidget {
 }
 
 class _UsersScreenState extends State<UsersScreen> {
+  final _viewRevision = ViewRevision();
+
   final _searchKey = GlobalKey<SearchFieldState>();
   String _search = '';
   String _selectedRole = 'ALL';
@@ -53,7 +56,7 @@ class _UsersScreenState extends State<UsersScreen> {
 
   void _clearFilters() {
     _searchKey.currentState?.clear();
-    setState(() {
+    _viewRevision.update(() {
       _search = '';
       _selectedRole = 'ALL';
       _selectedStatus = 'ALL';
@@ -119,7 +122,12 @@ class _UsersScreenState extends State<UsersScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _viewRevision,
+    builder: (context, _, _) => _buildContent(context),
+  );
+
+  Widget _buildContent(BuildContext context) {
     final isMobile = ResponsiveLayout.isMobile(context);
 
     return Scaffold(
@@ -143,7 +151,7 @@ class _UsersScreenState extends State<UsersScreen> {
                     initialValue: _search,
                     hintText: 'Search name, phone, email or username',
                     onSearch: (q) {
-                      setState(() => _search = q);
+                      _viewRevision.update(() => _search = q);
                       _applyFilter();
                     },
                   ),
@@ -156,7 +164,7 @@ class _UsersScreenState extends State<UsersScreen> {
                       defaultValue: 'ALL',
                       options: _roles,
                       onChanged: (v) {
-                        setState(() => _selectedRole = v);
+                        _viewRevision.update(() => _selectedRole = v);
                         _applyFilter();
                       },
                     ),
@@ -167,7 +175,7 @@ class _UsersScreenState extends State<UsersScreen> {
                       defaultValue: 'ALL',
                       options: _statuses,
                       onChanged: (v) {
-                        setState(() => _selectedStatus = v);
+                        _viewRevision.update(() => _selectedStatus = v);
                         _applyFilter();
                       },
                     ),
@@ -420,5 +428,11 @@ class _UsersScreenState extends State<UsersScreen> {
       ),
       ),
     );
+  }
+
+  @override
+  void dispose() {
+    _viewRevision.dispose();
+    super.dispose();
   }
 }

@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../bloc/festival/festival_cubit.dart';
 import '../../bloc/festival/festival_state.dart';
+import 'package:sharingwalaadmin/widgets/view_revision.dart';
 
 const _presets = {
   'christmas': (
@@ -59,6 +60,8 @@ class FestivalDialog extends StatefulWidget {
 }
 
 class _FestivalDialogState extends State<FestivalDialog> {
+  final _viewRevision = ViewRevision();
+
   final fields = List.generate(4, (_) => TextEditingController());
   String motif = 'christmas';
   bool enabled = false;
@@ -73,6 +76,7 @@ class _FestivalDialogState extends State<FestivalDialog> {
 
   @override
   void dispose() {
+    _viewRevision.dispose();
     for (final field in fields) {
       field.dispose();
     }
@@ -121,7 +125,7 @@ class _FestivalDialogState extends State<FestivalDialog> {
   void save() {
     final values = fields.map((f) => f.text.trim()).toList();
     if (values.first.isEmpty || [1, 2, 3].any((i) => swatch(i) == null)) {
-      setState(
+      _viewRevision.update(
         () => error = 'Enter a greeting and three colours in #RRGGBB format.',
       );
       return;
@@ -129,17 +133,17 @@ class _FestivalDialogState extends State<FestivalDialog> {
     if (swatch(1)!.computeLuminance() > .18 ||
         swatch(2)!.computeLuminance() > .18 ||
         swatch(3)!.computeLuminance() < .4) {
-      setState(
+      _viewRevision.update(
         () => error =
             'Choose dark brand and secondary colours and a light highlight for legibility.',
       );
       return;
     }
     if (start != null && end != null && !end!.isAfter(start!)) {
-      setState(() => error = 'End must be after start.');
+      _viewRevision.update(() => error = 'End must be after start.');
       return;
     }
-    setState(() => error = null);
+    _viewRevision.update(() => error = null);
     context.read<FestivalCubit>().save({
       'enabled': enabled,
       'motif': motif,
@@ -173,7 +177,7 @@ class _FestivalDialogState extends State<FestivalDialog> {
       time.hour,
       time.minute,
     );
-    setState(() {
+    _viewRevision.update(() {
       if (first) {
         start = value;
       } else {
@@ -198,7 +202,7 @@ class _FestivalDialogState extends State<FestivalDialog> {
           : IconButton(
               tooltip: 'Clear date',
               icon: const Icon(Icons.close),
-              onPressed: () => setState(() {
+              onPressed: () => _viewRevision.update(() {
                 if (first) {
                   start = null;
                 } else {
@@ -210,7 +214,12 @@ class _FestivalDialogState extends State<FestivalDialog> {
   }
 
   @override
-  Widget build(BuildContext context) =>
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _viewRevision,
+    builder: (context, _, _) => _buildContent(context),
+  );
+
+  Widget _buildContent(BuildContext context) =>
       BlocConsumer<FestivalCubit, FestivalState>(
         listener: onState,
         builder: (context, state) => buildDialog(context, state),
@@ -247,7 +256,7 @@ class _FestivalDialogState extends State<FestivalDialog> {
                 title: const Text('Enable in mobile app'),
                 subtitle: Text(status),
                 value: enabled,
-                onChanged: (v) => setState(() => enabled = v),
+                onChanged: (v) => _viewRevision.update(() => enabled = v),
               ),
               Container(
                 padding: const EdgeInsets.all(16),
@@ -294,7 +303,7 @@ class _FestivalDialogState extends State<FestivalDialog> {
                     ChoiceChip(
                       label: Text(e.value.$1),
                       selected: e.key == motif,
-                      onSelected: (_) => setState(() {
+                      onSelected: (_) => _viewRevision.update(() {
                         motif = e.key;
                         final p = e.value;
                         fill([p.$2, p.$5, p.$6, p.$7]);
@@ -307,7 +316,7 @@ class _FestivalDialogState extends State<FestivalDialog> {
                 controller: fields[0],
                 maxLength: 60,
                 decoration: const InputDecoration(labelText: 'Greeting'),
-                onChanged: (_) => setState(() {}),
+                onChanged: (_) => _viewRevision.refresh(),
               ),
               Wrap(
                 spacing: 10,
@@ -318,7 +327,7 @@ class _FestivalDialogState extends State<FestivalDialog> {
                       width: 133,
                       child: TextField(
                         controller: fields[i],
-                        onChanged: (_) => setState(() {}),
+                        onChanged: (_) => _viewRevision.refresh(),
                         decoration: InputDecoration(
                           labelText: ['', 'Brand', 'Secondary', 'Highlight'][i],
                           suffixIcon: Icon(Icons.circle, color: swatch(i)),

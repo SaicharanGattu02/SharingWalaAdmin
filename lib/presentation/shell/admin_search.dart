@@ -16,10 +16,15 @@ class AdminSearch extends StatefulWidget {
 }
 
 class _AdminSearchState extends State<AdminSearch> {
-  String query = '';
+  final query = ValueNotifier<String>('');
   @override
-  Widget build(BuildContext context) {
-    final words = query.trim().toLowerCase().split(RegExp(r'\s+'));
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: query,
+    builder: (context, _, _) => _buildContent(context),
+  );
+
+  Widget _buildContent(BuildContext context) {
+    final words = query.value.trim().toLowerCase().split(RegExp(r'\s+'));
     final results = [
       for (final section in AdminSidebar.sections)
         for (final item in section.items)
@@ -38,7 +43,7 @@ class _AdminSearchState extends State<AdminSearch> {
           children: [
             TextField(
               autofocus: true,
-              onChanged: (v) => setState(() => query = v),
+              onChanged: (v) => query.value = v,
               onSubmitted: (_) {
                 if (results.isNotEmpty) {
                   Navigator.pop(context, results.first.route);
@@ -58,7 +63,7 @@ class _AdminSearchState extends State<AdminSearch> {
               child: results.isEmpty
                   ? const Center(child: Text('No matching pages'))
                   : ListView.builder(
-                      key: ValueKey(query),
+                      key: ValueKey(query.value),
                       itemCount: results.length,
                       itemBuilder: (context, i) {
                         final item = results[i];
@@ -75,5 +80,11 @@ class _AdminSearchState extends State<AdminSearch> {
         ),
       ),
     );
+  }
+
+  @override
+  void dispose() {
+    query.dispose();
+    super.dispose();
   }
 }

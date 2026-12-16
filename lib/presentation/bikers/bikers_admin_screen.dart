@@ -21,8 +21,8 @@ class BikersAdminScreen extends StatefulWidget {
 class _BikersAdminScreenState extends State<BikersAdminScreen> {
   final TextEditingController _searchController = TextEditingController();
   Timer? _debounce;
-  String _searchQuery = '';
-  String _statusFilter = 'ALL';
+  final _searchQuery = ValueNotifier<String>('');
+  final _statusFilter = ValueNotifier<String>('ALL');
 
   static const _statusOptions = ['ALL', 'PUBLISHED', 'FULL', 'COMPLETED', 'CANCELLED'];
 
@@ -34,6 +34,8 @@ class _BikersAdminScreenState extends State<BikersAdminScreen> {
 
   @override
   void dispose() {
+    _searchQuery.dispose();
+    _statusFilter.dispose();
     _searchController.dispose();
     _debounce?.cancel();
     super.dispose();
@@ -41,8 +43,8 @@ class _BikersAdminScreenState extends State<BikersAdminScreen> {
 
   void _reload() {
     context.read<BikersAdminCubit>().fetchBikersData(
-          search: _searchQuery,
-          status: _statusFilter,
+          search: _searchQuery.value,
+          status: _statusFilter.value,
         );
   }
 
@@ -50,7 +52,7 @@ class _BikersAdminScreenState extends State<BikersAdminScreen> {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 300), () {
       if (!mounted) return;
-      setState(() => _searchQuery = val.trim());
+      _searchQuery.value = val.trim();
       _reload();
     });
   }
@@ -76,8 +78,8 @@ class _BikersAdminScreenState extends State<BikersAdminScreen> {
           trip.id,
           nextStatus,
           reason: result['reason']?.toString(),
-          currentSearch: _searchQuery,
-          currentStatus: _statusFilter,
+          currentSearch: _searchQuery.value,
+          currentStatus: _statusFilter.value,
         );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -102,8 +104,8 @@ class _BikersAdminScreenState extends State<BikersAdminScreen> {
     if (result == null || !mounted) return;
     final res = await context.read<BikersAdminCubit>().deleteTrip(
           trip.id,
-          currentSearch: _searchQuery,
-          currentStatus: _statusFilter,
+          currentSearch: _searchQuery.value,
+          currentStatus: _statusFilter.value,
         );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -208,7 +210,12 @@ class _BikersAdminScreenState extends State<BikersAdminScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([_searchQuery, _statusFilter]),
+    builder: (context, _) => _buildContent(context),
+  );
+
+  Widget _buildContent(BuildContext context) {
     return BlocBuilder<BikersAdminCubit, BikersAdminState>(
       builder: (context, state) {
         if (state is BikersAdminLoading || state is BikersAdminInitial) {
@@ -285,12 +292,12 @@ class _BikersAdminScreenState extends State<BikersAdminScreen> {
                       decoration: InputDecoration(
                         hintText: 'Search bike trip, route, or organizer...',
                         prefixIcon: const Icon(Icons.search_rounded),
-                        suffixIcon: _searchQuery.isNotEmpty
+                        suffixIcon: _searchQuery.value.isNotEmpty
                             ? IconButton(
                                 icon: const Icon(Icons.clear_rounded),
                                 onPressed: () {
                                   _searchController.clear();
-                                  setState(() => _searchQuery = '');
+                                  _searchQuery.value = '';
                                   _reload();
                                 },
                               )
@@ -303,12 +310,12 @@ class _BikersAdminScreenState extends State<BikersAdminScreen> {
                     ),
                   ),
                   ..._statusOptions.map((st) {
-                    final active = _statusFilter == st;
+                    final active = _statusFilter.value == st;
                     return ChoiceChip(
                       label: Text(st),
                       selected: active,
                       onSelected: (_) {
-                        setState(() => _statusFilter = st);
+                        _statusFilter.value = st;
                         _reload();
                       },
                     );

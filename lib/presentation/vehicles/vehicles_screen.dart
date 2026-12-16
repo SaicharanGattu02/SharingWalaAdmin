@@ -21,27 +21,29 @@ class VehiclesScreen extends StatefulWidget {
 }
 
 class _VehiclesScreenState extends State<VehiclesScreen> {
-  String _selectedType = 'ALL';
-  String _selectedStatus = 'ALL';
+  final _selectedType = ValueNotifier<String>('ALL');
+  final _selectedStatus = ValueNotifier<String>('ALL');
   final _searchController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    if (widget.initialStatus == 'PENDING') _selectedStatus = 'PENDING';
+    if (widget.initialStatus == 'PENDING') _selectedStatus.value = 'PENDING';
     _fetch();
   }
 
   @override
   void dispose() {
+    _selectedType.dispose();
+    _selectedStatus.dispose();
     _searchController.dispose();
     super.dispose();
   }
 
   void _fetch() {
     context.read<VehiclesCubit>().fetchVehicles(
-          vehicleType: _selectedType == 'ALL' ? null : _selectedType,
-          status: _selectedStatus == 'ALL' ? null : _selectedStatus,
+          vehicleType: _selectedType.value == 'ALL' ? null : _selectedType.value,
+          status: _selectedStatus.value == 'ALL' ? null : _selectedStatus.value,
         );
   }
 
@@ -421,7 +423,12 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([_selectedType, _selectedStatus]),
+    builder: (context, _) => _buildContent(context),
+  );
+
+  Widget _buildContent(BuildContext context) {
     final isMobile = ResponsiveLayout.isMobile(context);
 
     return Scaffold(
@@ -441,7 +448,7 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     DropdownButton<String>(
-                      value: _selectedType,
+                      value: _selectedType.value,
                       items: const [
                         DropdownMenuItem(value: 'ALL', child: Text('All Vehicle Modes')),
                         DropdownMenuItem(value: 'CAR', child: Text('Cars')),
@@ -449,13 +456,13 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
                       ],
                       onChanged: (val) {
                         if (val != null) {
-                          setState(() => _selectedType = val);
+                          _selectedType.value = val;
                           _fetch();
                         }
                       },
                     ),
                     DropdownButton<String>(
-                      value: _selectedStatus,
+                      value: _selectedStatus.value,
                       items: const [
                         DropdownMenuItem(value: 'ALL', child: Text('All Statuses')),
                         DropdownMenuItem(value: 'PENDING', child: Text('Pending Review')),
@@ -464,7 +471,7 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
                       ],
                       onChanged: (val) {
                         if (val != null) {
-                          setState(() => _selectedStatus = val);
+                          _selectedStatus.value = val;
                           _fetch();
                         }
                       },

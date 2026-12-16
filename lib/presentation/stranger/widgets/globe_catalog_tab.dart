@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../../../core/api_config/admin_endpoints.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../services/api_client.dart';
+import 'package:sharingwalaadmin/widgets/view_revision.dart';
 
 class GlobeCatalogTab extends StatefulWidget {
   const GlobeCatalogTab({super.key, this.searchQuery = ''});
@@ -100,7 +101,7 @@ class _GlobeCatalogTabState extends State<GlobeCatalogTab> {
 
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
+      builder: (ctx) => LocalValueBuilder(
         builder: (ctx, setDlg) => AlertDialog(
           title: const Text('Dump / Import Globe JSON'),
           content: SizedBox(

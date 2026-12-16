@@ -15,6 +15,7 @@ import '../../widgets/pagination_bar.dart';
 import '../../widgets/responsive_layout.dart';
 import '../../widgets/status_badge.dart';
 import 'widgets/ride_details_dialog.dart';
+import 'package:sharingwalaadmin/widgets/view_revision.dart';
 
 class RidesScreen extends StatefulWidget {
   final String? initialStatus;
@@ -25,6 +26,8 @@ class RidesScreen extends StatefulWidget {
 }
 
 class _RidesScreenState extends State<RidesScreen> {
+  final _viewRevision = ViewRevision();
+
   static const _statusFilters = <(String, String)>[
     ('ALL', 'All'),
     ('PUBLISHED', 'Open'),
@@ -55,6 +58,7 @@ class _RidesScreenState extends State<RidesScreen> {
 
   @override
   void dispose() {
+    _viewRevision.dispose();
     _debounce?.cancel();
     _searchController.dispose();
     super.dispose();
@@ -71,14 +75,14 @@ class _RidesScreenState extends State<RidesScreen> {
   }
 
   void _onSearchChanged(String _) {
-    setState(() {}); // show / hide the clear button
+    _viewRevision.refresh(); // show / hide the clear button
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 450), _fetch);
   }
 
   void _clearFilters() {
     _searchController.clear();
-    setState(() => _selectedStatus = 'ALL');
+    _viewRevision.update(() => _selectedStatus = 'ALL');
     _fetch();
   }
 
@@ -120,13 +124,13 @@ class _RidesScreenState extends State<RidesScreen> {
     if (result == null || !mounted) return;
     final cubit = context.read<RidesCubit>();
     final messenger = ScaffoldMessenger.of(context);
-    setState(() => _cancelling.add(ride.id));
+    _viewRevision.update(() => _cancelling.add(ride.id));
     final ok = await cubit.cancelRide(
       ride.id,
       (result['reason'] as String?)?.trim().isNotEmpty == true ? (result['reason'] as String).trim() : 'Admin force cancellation',
     );
     if (!mounted) return;
-    setState(() => _cancelling.remove(ride.id));
+    _viewRevision.update(() => _cancelling.remove(ride.id));
     messenger.showSnackBar(
       SnackBar(
         content: Text(ok ? 'Ride cancelled. The driver and passengers have been notified.' : 'Could not cancel the ride. Please try again.'),
@@ -136,7 +140,12 @@ class _RidesScreenState extends State<RidesScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _viewRevision,
+    builder: (context, _, _) => _buildContent(context),
+  );
+
+  Widget _buildContent(BuildContext context) {
     final isMobile = ResponsiveLayout.isMobile(context);
 
     return Scaffold(
@@ -246,7 +255,7 @@ class _RidesScreenState extends State<RidesScreen> {
                         ),
                         onSelected: (_) {
                           if (selected) return;
-                          setState(() => _selectedStatus = f.$1);
+                          _viewRevision.update(() => _selectedStatus = f.$1);
                           _fetch();
                         },
                       ),
@@ -284,7 +293,7 @@ class _RidesScreenState extends State<RidesScreen> {
                 icon: const Icon(Icons.close, size: 16),
                 onPressed: () {
                   _searchController.clear();
-                  setState(() {});
+                  _viewRevision.refresh();
                   _fetch();
                 },
               ),

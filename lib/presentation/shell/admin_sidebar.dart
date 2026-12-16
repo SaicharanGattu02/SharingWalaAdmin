@@ -350,20 +350,25 @@ class _NavTile extends StatefulWidget {
 }
 
 class _NavTileState extends State<_NavTile> {
-  bool _hover = false;
+  final _hover = ValueNotifier<bool>(false);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _hover,
+    builder: (context, _, _) => _buildContent(context),
+  );
+
+  Widget _buildContent(BuildContext context) {
     final item = widget.item;
     final active = widget.isActive;
     final fg = active
         ? Colors.white
-        : (item.danger ? const Color(0xFFF87171) : (_hover ? Colors.white : const Color(0xFFCBD5E1)));
+        : (item.danger ? const Color(0xFFF87171) : (_hover.value ? Colors.white : const Color(0xFFCBD5E1)));
 
     final tile = MouseRegion(
       cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
+      onEnter: (_) => _hover.value = true,
+      onExit: (_) => _hover.value = false,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
@@ -374,7 +379,7 @@ class _NavTileState extends State<_NavTile> {
           decoration: BoxDecoration(
             color: active
                 ? AppColors.primary.withValues(alpha: 0.22)
-                : (_hover ? const Color(0xFF1E293B) : Colors.transparent),
+                : (_hover.value ? const Color(0xFF1E293B) : Colors.transparent),
             borderRadius: BorderRadius.circular(10),
           ),
           child: Row(
@@ -421,5 +426,11 @@ class _NavTileState extends State<_NavTile> {
     );
 
     return widget.collapsed ? Tooltip(message: item.title, preferBelow: false, child: tile) : tile;
+  }
+
+  @override
+  void dispose() {
+    _hover.dispose();
+    super.dispose();
   }
 }

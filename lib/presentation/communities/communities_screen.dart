@@ -14,6 +14,7 @@ import '../../widgets/responsive_layout.dart';
 import '../../widgets/status_badge.dart';
 import '../staff/widgets/form_error_box.dart';
 import 'widgets/community_form_dialog.dart';
+import 'package:sharingwalaadmin/widgets/view_revision.dart';
 
 class CommunitiesScreen extends StatefulWidget {
   const CommunitiesScreen({super.key});
@@ -23,6 +24,8 @@ class CommunitiesScreen extends StatefulWidget {
 }
 
 class _CommunitiesScreenState extends State<CommunitiesScreen> {
+  final _viewRevision = ViewRevision();
+
   /// Communities currently being deleted (shows a spinner on that card).
   final _deleting = ValueNotifier<Set<String>>(<String>{});
   final _searchController = TextEditingController();
@@ -38,6 +41,7 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
 
   @override
   void dispose() {
+    _viewRevision.dispose();
     _debounce?.cancel();
     _searchController.dispose();
     _deleting.dispose();
@@ -50,7 +54,7 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
   }
 
   void _onSearchChanged(String _) {
-    setState(() {}); // show / hide the clear button
+    _viewRevision.refresh(); // show / hide the clear button
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 450), _search);
   }
@@ -71,7 +75,7 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
                   icon: const Icon(Icons.close, size: 16),
                   onPressed: () {
                     _searchController.clear();
-                    setState(() {});
+                    _viewRevision.refresh();
                     _search();
                   },
                 ),
@@ -106,7 +110,12 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
   String _typeLabel(String type) => CommunityFormDialog.types[type] ?? type;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _viewRevision,
+    builder: (context, _, _) => _buildContent(context),
+  );
+
+  Widget _buildContent(BuildContext context) {
     final isMobile = ResponsiveLayout.isMobile(context);
     final width = MediaQuery.sizeOf(context).width;
     final columns = isMobile ? 1 : (width < 1300 ? 2 : 3);

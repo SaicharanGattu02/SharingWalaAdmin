@@ -10,6 +10,7 @@ import '../../../models/admin_extra_models.dart';
 import '../../../models/admin_rewards_models.dart';
 import '../../../widgets/confirmation_dialog.dart';
 import '../../../widgets/status_badge.dart';
+import 'package:sharingwalaadmin/widgets/view_revision.dart';
 
 final _dateTime = DateFormat('d MMM yyyy, h:mm a');
 final _date = DateFormat('d MMM yyyy');
@@ -42,6 +43,8 @@ class _MarkPaidDialog extends StatefulWidget {
 }
 
 class _MarkPaidDialogState extends State<_MarkPaidDialog> {
+  final _viewRevision = ViewRevision();
+
   final _ref = TextEditingController();
   final _note = TextEditingController();
   bool _busy = false;
@@ -49,6 +52,7 @@ class _MarkPaidDialogState extends State<_MarkPaidDialog> {
 
   @override
   void dispose() {
+    _viewRevision.dispose();
     _ref.dispose();
     _note.dispose();
     super.dispose();
@@ -56,10 +60,10 @@ class _MarkPaidDialogState extends State<_MarkPaidDialog> {
 
   Future<void> _submit() async {
     if (_ref.text.trim().length < 4) {
-      setState(() => _error = 'Enter the UTR / transaction reference (at least 4 characters).');
+      _viewRevision.update(() => _error = 'Enter the UTR / transaction reference (at least 4 characters).');
       return;
     }
-    setState(() {
+    _viewRevision.update(() {
       _busy = true;
       _error = null;
     });
@@ -68,7 +72,7 @@ class _MarkPaidDialogState extends State<_MarkPaidDialog> {
     if (r.ok) {
       Navigator.of(context).pop(r);
     } else {
-      setState(() {
+      _viewRevision.update(() {
         _busy = false;
         _error = r.message;
       });
@@ -76,7 +80,12 @@ class _MarkPaidDialogState extends State<_MarkPaidDialog> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _viewRevision,
+    builder: (context, _, _) => _buildContent(context),
+  );
+
+  Widget _buildContent(BuildContext context) {
     final tx = widget.tx;
     return AlertDialog(
       title: const Text('Mark payout as paid'),
@@ -166,6 +175,8 @@ class _AdjustCoinsDialog extends StatefulWidget {
 }
 
 class _AdjustCoinsDialogState extends State<_AdjustCoinsDialog> {
+  final _viewRevision = ViewRevision();
+
   late final _user = TextEditingController(text: widget.userId ?? '');
   final _coins = TextEditingController();
   final _reason = TextEditingController();
@@ -175,6 +186,7 @@ class _AdjustCoinsDialogState extends State<_AdjustCoinsDialog> {
 
   @override
   void dispose() {
+    _viewRevision.dispose();
     _user.dispose();
     _coins.dispose();
     _reason.dispose();
@@ -183,10 +195,10 @@ class _AdjustCoinsDialogState extends State<_AdjustCoinsDialog> {
 
   Future<void> _submit() async {
     final amount = int.tryParse(_coins.text.trim()) ?? 0;
-    if (_user.text.trim().isEmpty) return setState(() => _error = 'Enter the driver\'s user ID.');
-    if (amount <= 0) return setState(() => _error = 'Enter a coin amount greater than 0.');
-    if (_reason.text.trim().length < 5) return setState(() => _error = 'Give a reason (at least 5 characters).');
-    setState(() {
+    if (_user.text.trim().isEmpty) return _viewRevision.update(() => _error = 'Enter the driver\'s user ID.');
+    if (amount <= 0) return _viewRevision.update(() => _error = 'Enter a coin amount greater than 0.');
+    if (_reason.text.trim().length < 5) return _viewRevision.update(() => _error = 'Give a reason (at least 5 characters).');
+    _viewRevision.update(() {
       _busy = true;
       _error = null;
     });
@@ -199,7 +211,7 @@ class _AdjustCoinsDialogState extends State<_AdjustCoinsDialog> {
     if (r.ok) {
       Navigator.of(context).pop(r);
     } else {
-      setState(() {
+      _viewRevision.update(() {
         _busy = false;
         _error = r.message;
       });
@@ -207,7 +219,12 @@ class _AdjustCoinsDialogState extends State<_AdjustCoinsDialog> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _viewRevision,
+    builder: (context, _, _) => _buildContent(context),
+  );
+
+  Widget _buildContent(BuildContext context) {
     final amount = int.tryParse(_coins.text.trim()) ?? 0;
     return AlertDialog(
       title: Text(widget.userName == null ? 'Adjust Wala Coins' : 'Adjust coins: ${widget.userName}'),
@@ -231,7 +248,7 @@ class _AdjustCoinsDialogState extends State<_AdjustCoinsDialog> {
                 ButtonSegment(value: true, label: Text('Deduct coins'), icon: Icon(Icons.remove)),
               ],
               selected: {_deduct},
-              onSelectionChanged: _busy ? null : (s) => setState(() => _deduct = s.first),
+              onSelectionChanged: _busy ? null : (s) => _viewRevision.update(() => _deduct = s.first),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -239,7 +256,7 @@ class _AdjustCoinsDialogState extends State<_AdjustCoinsDialog> {
               enabled: !_busy,
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              onChanged: (_) => setState(() {}),
+              onChanged: (_) => _viewRevision.refresh(),
               decoration: InputDecoration(
                 labelText: 'Coins *',
                 helperText: amount > 0 ? '= ${formatRupees(coinsToRupees(amount))}' : '1,000 coins = ₹100',
@@ -295,12 +312,19 @@ class _DriverRewardsDialog extends StatefulWidget {
 }
 
 class _DriverRewardsDialogState extends State<_DriverRewardsDialog> {
+  final _viewRevision = ViewRevision();
+
   late Future<AdminUserRewards> _future = context.read<RewardsAdminRepo>().getUserRewards(widget.userId);
 
-  void _reload() => setState(() => _future = context.read<RewardsAdminRepo>().getUserRewards(widget.userId));
+  void _reload() => _viewRevision.update(() => _future = context.read<RewardsAdminRepo>().getUserRewards(widget.userId));
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _viewRevision,
+    builder: (context, _, _) => _buildContent(context),
+  );
+
+  Widget _buildContent(BuildContext context) {
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: ConstrainedBox(
@@ -387,6 +411,12 @@ class _DriverRewardsDialogState extends State<_DriverRewardsDialog> {
         ),
       ),
     );
+  }
+
+  @override
+  void dispose() {
+    _viewRevision.dispose();
+    super.dispose();
   }
 }
 
