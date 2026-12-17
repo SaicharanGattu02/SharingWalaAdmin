@@ -328,7 +328,18 @@ class AdminUserDetails {
   String? get avatarUrl => raw['avatarUrl']?.toString();
   String? get createdAt => raw['createdAt']?.toString();
   bool get isDriverMode => raw['isDriverMode'] == true;
-  double get rating => _double(raw['averageRating'] ?? raw['rating'], 0);
+  /// Average of every rating this user has received (as owner or rider).
+  /// 0 when nobody has rated them yet.
+  double get rating {
+    final received = _list(raw['ratingsReceived']);
+    final values = received
+        .map((r) => r['rating'])
+        .whereType<num>()
+        .map((n) => n.toDouble())
+        .toList();
+    if (values.isEmpty) return 0;
+    return values.reduce((a, b) => a + b) / values.length;
+  }
 
   Map<String, dynamic> get _driver => _map(raw['driverProfile']);
   bool get hasDriverProfile => raw['driverProfile'] is Map;
