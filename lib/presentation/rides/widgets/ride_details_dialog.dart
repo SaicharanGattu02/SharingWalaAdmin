@@ -486,7 +486,7 @@ class _RideDetailsDialogState extends State<RideDetailsDialog> {
             const SizedBox(height: 10),
             Wrap(spacing: 8, runSpacing: 6, children: [
               if (d.driverVerification.isNotEmpty) StatusBadge(status: d.driverVerification),
-              if (d.driverRating > 0) _chip(Icons.star_rounded, d.driverRating.toStringAsFixed(1), AppColors.warning, AppColors.warningBg),
+              _chip(Icons.star_rounded, d.driverRating > 0 ? d.driverRating.toStringAsFixed(1) : 'New', AppColors.warning, AppColors.warningBg),
               _chip(Icons.directions_car_filled_outlined, '${d.driverRidesOffered} rides offered', AppColors.textMuted, AppColors.lightDivider),
             ]),
           ],
