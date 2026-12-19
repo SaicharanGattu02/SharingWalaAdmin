@@ -142,6 +142,13 @@ class AdminSidebar extends StatelessWidget {
         description: 'Monitor listed parking spaces, live occupancy and bookings',
       ),
       AdminSidebarItem(
+        title: 'HomelyStay',
+        icon: Icons.cottage_outlined,
+        activeIcon: Icons.cottage_rounded,
+        route: '/homestays',
+        description: 'Moderate homestay listings and guest bookings',
+      ),
+      AdminSidebarItem(
         title: 'Wala Rewards',
         icon: Icons.redeem_outlined,
         activeIcon: Icons.redeem_rounded,

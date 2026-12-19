@@ -98,6 +98,13 @@ class AdminEndpoints {
   static String rewardsUser(String userId) => '$baseUrl/rewards/users/$userId';
   static const String rewardsAdjustments = '$baseUrl/rewards/adjustments';
 
+  // HomelyStay (homestays) moderation
+  static const String homeStayStats = '$baseUrl/homestays/stats';
+  static const String homeStays = '$baseUrl/homestays';
+  static String suspendHomeStay(String id) => '$baseUrl/homestays/$id/suspend';
+  static const String homeStayBookings = '$baseUrl/homestays/bookings';
+  static String cancelHomeStayBooking(String id) => '$baseUrl/homestays/bookings/$id/cancel';
+
   // Parking Spaces & Bookings Monitoring
   static const String parkingStats = '$baseUrl/parking/stats';
   static const String parkingSlots = '$baseUrl/parking/slots';

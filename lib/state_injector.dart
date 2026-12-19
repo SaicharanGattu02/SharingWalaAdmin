@@ -21,6 +21,8 @@ import 'bloc/parking_kyc/parking_kyc_cubit.dart';
 import 'bloc/parking_kyc/parking_kyc_repo.dart';
 import 'bloc/parking_admin/parking_admin_cubit.dart';
 import 'bloc/parking_admin/parking_admin_repo.dart';
+import 'bloc/homestay_admin/homestay_admin_cubit.dart';
+import 'bloc/homestay_admin/homestay_admin_repo.dart';
 import 'bloc/pricing/pricing_cubit.dart';
 import 'bloc/pricing/pricing_repo.dart';
 import 'bloc/reports/reports_cubit.dart';
@@ -67,6 +69,7 @@ class StateInjector extends StatelessWidget {
         RepositoryProvider(create: (_) => StrangerRepo(remoteDataSource: remoteDataSource)),
         RepositoryProvider(create: (_) => BikersAdminRepo(remoteDataSource: remoteDataSource)),
         RepositoryProvider(create: (_) => ParkingAdminRepo(remote: remoteDataSource)),
+        RepositoryProvider(create: (_) => HomeStayAdminRepo(remote: remoteDataSource)),
         RepositoryProvider(create: (_) => RewardsAdminRepo(remoteDataSource: remoteDataSource)),
       ],
       child: MultiBlocProvider(
@@ -89,6 +92,7 @@ class StateInjector extends StatelessWidget {
           BlocProvider(create: (ctx) => StrangerCubit(repo: ctx.read<StrangerRepo>())),
           BlocProvider(create: (ctx) => BikersAdminCubit(repo: ctx.read<BikersAdminRepo>())),
           BlocProvider(create: (ctx) => ParkingAdminCubit(repo: ctx.read<ParkingAdminRepo>())),
+          BlocProvider(create: (ctx) => HomeStayAdminCubit(repo: ctx.read<HomeStayAdminRepo>())),
           BlocProvider(create: (ctx) => RewardsStatsCubit(repo: ctx.read<RewardsAdminRepo>())),
         ],
         child: child,

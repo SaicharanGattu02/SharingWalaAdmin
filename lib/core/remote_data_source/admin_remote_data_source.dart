@@ -3,6 +3,7 @@ import '../../models/admin_models.dart';
 import '../../models/admin_extra_models.dart';
 import '../../models/admin_page.dart';
 import '../../models/admin_rewards_models.dart';
+import '../../models/homestay_admin_models.dart';
 import '../../services/api_client.dart';
 import '../api_config/admin_endpoints.dart';
 
@@ -122,7 +123,21 @@ abstract class AdminRemoteDataSource {
   Future<AdminPage<AdminScratchCard>> getRewardsScratchCards({String? status, String? search, int page = 1, int limit = 20});
   Future<AdminPage<AdminWalletTx>> getRewardsTransactions({String? type, String? search, int page = 1, int limit = 20});
   Future<AdminUserRewards> getUserRewards(String userId);
-  Future<ActionResult> adjustRewardsCoins({required String userId, required int coins, required String reason});}
+  Future<ActionResult> adjustRewardsCoins({required String userId, required int coins, required String reason});
+
+  // HomelyStay moderation
+  Future<HomeStayAdminStats> getHomeStayStats();
+  Future<AdminPage<HomeStayAdminItem>> getHomeStays({int page = 1, int limit = 20, String? search, String? status});
+  Future<ActionResult> setHomeStaySuspended(String id, bool isSuspended, {String? reason});
+  Future<AdminPage<HomeStayAdminBooking>> getHomeStayBookings({
+    int page = 1,
+    int limit = 20,
+    String? search,
+    String? status,
+    String? stayId,
+  });
+  Future<ActionResult> cancelHomeStayBooking(String id, String reason);
+}
 
 class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
   final Dio dio = ApiClient.dio;
@@ -817,5 +832,54 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
         () => dio.post(AdminEndpoints.rewardsAdjustments,
             data: {'userId': userId, 'coins': coins, 'reason': reason.trim()}),
         'Coins adjusted',
+      );
+
+  // ----------------- HomelyStay moderation -----------------
+  @override
+  Future<HomeStayAdminStats> getHomeStayStats() async {
+    final res = await dio.get(AdminEndpoints.homeStayStats);
+    return HomeStayAdminStats.fromJson(res.data['data']);
+  }
+
+  @override
+  Future<AdminPage<HomeStayAdminItem>> getHomeStays({int page = 1, int limit = 20, String? search, String? status}) async {
+    final query = <String, dynamic>{'page': page, 'limit': limit};
+    if (search != null && search.trim().isNotEmpty) query['search'] = search.trim();
+    if (status != null && status.isNotEmpty && status != 'ALL') query['status'] = status.toLowerCase();
+    final res = await dio.get(AdminEndpoints.homeStays, queryParameters: query);
+    return AdminPage.fromData(res.data['data'], 'stays', HomeStayAdminItem.fromJson,
+        requestedPage: page, requestedLimit: limit);
+  }
+
+  @override
+  Future<ActionResult> setHomeStaySuspended(String id, bool isSuspended, {String? reason}) => _act(
+        () => dio.patch(AdminEndpoints.suspendHomeStay(id), data: {
+          'isSuspended': isSuspended,
+          if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+        }),
+        isSuspended ? 'Stay suspended' : 'Stay restored',
+      );
+
+  @override
+  Future<AdminPage<HomeStayAdminBooking>> getHomeStayBookings({
+    int page = 1,
+    int limit = 20,
+    String? search,
+    String? status,
+    String? stayId,
+  }) async {
+    final query = <String, dynamic>{'page': page, 'limit': limit};
+    if (search != null && search.trim().isNotEmpty) query['search'] = search.trim();
+    if (status != null && status.isNotEmpty && status != 'ALL') query['status'] = status;
+    if (stayId != null && stayId.isNotEmpty) query['stayId'] = stayId;
+    final res = await dio.get(AdminEndpoints.homeStayBookings, queryParameters: query);
+    return AdminPage.fromData(res.data['data'], 'bookings', HomeStayAdminBooking.fromJson,
+        requestedPage: page, requestedLimit: limit);
+  }
+
+  @override
+  Future<ActionResult> cancelHomeStayBooking(String id, String reason) => _act(
+        () => dio.patch(AdminEndpoints.cancelHomeStayBooking(id), data: {'reason': reason.trim()}),
+        'Booking cancelled',
       );
 }
